@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+
+package "Edge Layer (Hardware)" {
+    [BMP280 Sensor\n(Temp & Pressure)] as BMP280
+    [Raspberry Pi Pico W\n(MicroPython Edge Processing:\nAveraging, hPa & Normalization)] as Pico
+    [Onboard LED\n(Status & Alerts)] as LED
+
+    BMP280 -right-> Pico : I2C
+    Pico -down-> LED
+}
+
+package "Backend Layer" {
+    [Flask Server\n(Forecasting ΔP, Comfort Hints,\nThresholds)] as Server
+}
+
+package "Client Layer" {
+    [Mobile App\n(Dashboard, Charts & Settings)] as App
+}
+
+Pico <--> Server : Wi-Fi / HTTP (JSON)\nPacket + Piggybacked LED/Config
+Server <--> App : HTTP REST (JSON)\nForecast & Config
+
+@enduml

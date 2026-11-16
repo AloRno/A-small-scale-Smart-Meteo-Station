@@ -1,0 +1,118 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+
+\title{\textbf{Project Title: [A Small-scale Smart Meteo Station]}\\
+\large Internet of Things (521043S-3007) --- Project Design Document}
+
+\author{
+\textbf{Group Number:} [6] \\[0.5em]
+\textbf{Group Members:} \\
+Jonas Herbert \\
+Vinayaka Kirani Srinatha \\
+Carlo Ravelli \\
+Angelo Rubino
+}
+
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Outline of the Project}
+The goal of this project is to design and implement a small-scale smart meteo station
+that transforms raw environmental measurements into short-term weather forecasts and
+practical clothing recommendations. the sensor
+collects temperature and barometric pressure readings, the controller performs local noise reduction
+and sea-level pressure normalization, and transmits compact JSON packets over Wi-Fi/HTTP
+to a Flask backend. \\\\ The server analyzes pressure trends ($\Delta P$) to estimate short-term weather changes,
+generates temperature-based comfort hints, and piggybacks LED control states and
+configuration updates back to the microcontroller. A mobile application
+allows users to view forecasts, comfort hints, and historical trends, as well as
+adjust sampling and threshold parameters. Finally, the system will be evaluated through
+controlled experiments measuring latency, throughput, and packet loss.
+
+\section{Architecture}
+% TODO: Describe system architecture and include diagram sketch below
+The following diagram describe the main system's components and communication
+channels between them.  
+\begin{figure}[H]
+     \centering
+     \includegraphics[width=0.85\textwidth]{../Diagrams/Block_Diagram.png}
+     \caption{Overall Architecture of The system}
+ \end{figure}
+The following diagram describe, on a high level, how the system is supposed to work.
+ \begin{figure}[H]
+     \centering
+     \includegraphics[width=0.85\textwidth]{../Diagrams/Sequence_Diagram_Weather_Station.png}
+     \caption{Sequence Diagram of The system}
+ \end{figure}
+
+
+
+\section{Functionalities}
+% TODO: List mandatory and selected optional functionalities
+We plan implement the following features:
+
+\begin{itemize}
+    \item \textbf{Sensor Data Collection}: Temperature and pressure.
+    \item \textbf{Data Processing}: Noise cancelling pressure normalization directly on the sensor.
+    \item \textbf{Output control}: Changing the controller's LED status according on the elaborated data.
+    \item \textbf{Wireless Connectivity}: All the data will be sent over HTTP to a Flask's server
+    \item \textbf{Mobile App}: Will be used to visualize the forecasts and cloothing suggestion and to set threshold of the sensor.
+\end{itemize}
+
+\section{Draft of Design Choices and Methodologies}
+% TODO: Describe hardware, software, protocols, and methodologies
+\subsection{Hardware}
+\begin{itemize}
+    \item \textbf{Microcontroller -- Raspberry Pi Pico W}: Used for local noise reduction, data processing, LED output control, and wireless transmission.
+    \item \textbf{Sensor -- BMP280}: Used for temperature and barometric pressure data collection.
+\end{itemize}
+\subsection{Software Stack}
+\begin{itemize}
+    \item \textbf{MicroPython} (with \texttt{bmp280} library): Used to program the behavior of the microcontroller.
+    \item \textbf{Python + Flask}: Used for the backend server.
+    \item \textbf{Mobile Application}: \textit{Placeholder for mobile application}.
+\end{itemize}
+\subsection{Protocols}
+\begin{itemize}
+    \item \textbf{I2C}: Used for Sensor-to-Controller data transfer.
+    \item \textbf{HTTP/REST}: Used for Controller-to-Server and Server-to-App communication.
+\end{itemize}
+\subsection{Data Processing and Forecasting Methods}
+On the Microcontroller:
+\begin{itemize}
+    \item \textbf{Noise Reduction}: Gathering $N$ samples on the Controller and computing their average.
+    \item \textbf{Conversion and Normalization}: Converting pressure from $\mathrm{Pa}$ to $\mathrm{hPa}$ and normalizing it with respect to sea level according to the formula: $P_0 = P_{\mathrm{hPa}} + h/8.3$.
+\end{itemize}
+On the Server:
+\begin{itemize}
+    \item \textbf{Short-Term Forecast}: Comparing the current pressure with previous samples to detect whether the weather will improve, worsen, or remain stable.
+    \item \textbf{Clothing Hints}: Providing clothing suggestions based on established temperature thresholds.
+\end{itemize}
+\section{Evaluation Plan}
+\subsection{Evaluation Criteria}
+\begin{itemize}
+    \item \textbf{Packet Loss Rate} (\%): Computed on the Server by checking gaps in the sequence numbers (\texttt{seq}) of transmitted packets.
+    \item \textbf{Round-Trip Latency} (ms): Measured on the Controller for each HTTP \texttt{POST} request.
+    \item \textbf{Throughput} (KB/s): Computed on the Server from the received payload sizes over time.
+\end{itemize}
+
+These metrics will be measured and compared across the following two scenarios:
+
+\subsection{Scenario 1 -- High Transmission Frequency vs.\ Low Transmission Frequency}
+We will compare the previous metrics between a case where the Controller transmits a single packet containing the average of $N$ samples every few seconds, and one where the Controller continuously sends raw data at a high rate.
+\\\\
+This aims to prove that performing noise filtering and averaging on the Controller actually saves network resources and enables more reliable communication.
+
+\subsection{Scenario 2 -- Compact Transmission vs.\ Large Transmission}
+We will compare the previous metrics between a case where the Controller transmits only compact summary packets, and one where the Controller sends large batches of raw data in a single payload.
+\\\\
+This will demonstrate that keeping transmissions compact keeps round-trip latency low and avoids memory or buffer-related request failures.
+\end{document}

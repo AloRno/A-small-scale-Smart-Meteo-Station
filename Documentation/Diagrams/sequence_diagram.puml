@@ -1,0 +1,51 @@
+@startuml
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 160
+
+actor User
+participant "Mobile App" as App
+participant "Flask Server\n(Backend)" as Server
+participant "Raspberry Pi Pico W\n(Edge Node)" as Pico
+participant "BMP280\n(Sensor)" as Sensor
+
+== Initialization ==
+Pico -> Pico : Connect to Wi-Fi
+
+== Edge Sensing, Processing & Control ==
+loop Continuous Sensing Cycle
+    loop N samples
+        Pico -> Sensor : Read temperature & pressure
+        Sensor --> Pico : Raw readings
+    end
+
+    Pico -> Pico : Average, convert & normalize data
+    Pico -> Server : Send processed weather packet
+    activate Server
+    Server -> Server : Store reading & check thresholds
+    Server --> Pico : Acknowledge + LED state & config
+    deactivate Server
+
+    Pico -> Pico : Update onboard LED & reset buffer
+end
+
+== Mobile App: Monitoring & Configuration ==
+par View Weather & History
+    User -> App : Request weather update
+    App -> Server : Fetch forecast, hints & history
+    activate Server
+    Server -> Server : Compute forecast & comfort hint
+    Server --> App : Weather data & history
+    deactivate Server
+    App --> User : Display dashboard & charts
+else Update Settings
+    User -> App : Change thresholds or sampling settings
+    App -> Server : Send updated configuration
+    activate Server
+    Server -> Server : Save new configuration
+    Server --> App : Confirm update
+    deactivate Server
+    note over Server, Pico : New settings are delivered to Pico W\nin the next packet acknowledgement
+end
+
+@enduml
