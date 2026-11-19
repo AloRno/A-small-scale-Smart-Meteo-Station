@@ -1,0 +1,9 @@
+[project]
+name = "smart-meteo-station"
+version = "0.1.0"
+description = "Small-scale smart meteo station: Pico W firmware, Flask backend, Docker"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["mpremote>=1.29"]

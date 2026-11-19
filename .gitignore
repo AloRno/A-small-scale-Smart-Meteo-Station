@@ -19,6 +19,7 @@ firmware/config.py
 
 # MicroPython tooling
 *.mpy
+*.uf2
 .mpremote/
 
 # ---- Python template (github/gitignore) ----
