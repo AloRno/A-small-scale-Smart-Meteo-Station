@@ -9,6 +9,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
 COPY backend/app ./app
+COPY backend/templates ./templates
+COPY backend/static ./static
 
 EXPOSE 5000
 CMD ["uv", "run", "--no-sync", "gunicorn", "--bind", "0.0.0.0:5000", "--threads", "8", "app:create_app()"]

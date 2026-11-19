@@ -44,7 +44,7 @@ def validate_settings(data):
 
 
 def forecast(readings):
-    """Classifies recent pressure trend and suggests clothing.
+    """Classifies recent pressure trend and computes dashboard aggregates.
 
     Uses the two halves of the received window: the mean pressure of each
     half decides rising (better), falling (worse) or stable.
@@ -56,6 +56,8 @@ def forecast(readings):
             "temperature_hint": temperature_hint(
                 window[-1]["temperature"] if window else None
             ),
+            "temperature_latest": window[-1]["temperature"] if window else None,
+            "temperature_avg": None,
         }
 
     half = len(window) // 2
@@ -75,6 +77,10 @@ def forecast(readings):
         "weather": weather,
         "pressure_delta_hpa": round(delta, 2),
         "temperature_hint": temperature_hint(window[-1]["temperature"]),
+        "temperature_latest": window[-1]["temperature"],
+        "temperature_avg": round(
+            sum(r["temperature"] for r in window) / len(window), 2
+        ),
     }
 
 

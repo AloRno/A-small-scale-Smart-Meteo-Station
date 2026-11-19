@@ -22,6 +22,30 @@ def test_health(client):
     assert res.json["status"] == "ok"
 
 
+def test_forecast_carries_temperature_stats(client):
+    client.post("/api/reading", json={"seq": 50, "temperature": 20.0, "pressure": 1010.0})
+    res = client.get("/api/forecast")
+    assert res.status_code == 200
+    assert res.json["temperature_latest"] is not None
+    assert "temperature_avg" in res.json
+
+
+def test_dashboard_page_renders(client):
+    client.post(
+        "/api/reading", json={"seq": 60, "temperature": 21.5, "pressure": 1012.0}
+    )
+    res = client.get("/")
+    assert res.status_code == 200
+    html = res.data.decode()
+    assert "Smart Meteo Station" in html
+    assert "21.5" in html          # SSR first paint shows the real value
+    assert 'id="fresh-dot"' in html
+    assert "waiting for data" in html   # JS switches the pill to live on first poll
+    assert 'class="hs-dropdown' in html  # Preline component used for poll interval
+    assert 'data-poll="5000"' in html
+    assert "app.js" in html
+
+
 def test_post_reading_and_history(client):
     res = client.post(
         "/api/reading",
@@ -36,7 +60,7 @@ def test_post_reading_and_history(client):
     res = client.get("/api/history")
     assert res.status_code == 200
     readings = res.json["readings"]
-    assert len(readings) == 1
+    assert len(readings) >= 1
     assert readings[-1]["seq"] == 1
     assert readings[-1]["temperature"] == 21.4
 

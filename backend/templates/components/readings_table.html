@@ -1,0 +1,29 @@
+<!-- Row markup is also built in static/app.js (it re-renders the body on each
+     poll). Keep the cells and classes identical in both places. -->
+{% macro readings_table(rows) %}
+<div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-slate-500 text-left">
+      <tr>
+        <th class="px-5 py-3 font-medium">Seq</th>
+        <th class="px-5 py-3 font-medium">Temperature</th>
+        <th class="px-5 py-3 font-medium">Pressure</th>
+        <th class="px-5 py-3 font-medium">Received</th>
+      </tr>
+    </thead>
+    <tbody id="readings-rows" class="divide-y divide-slate-100">
+      {% for r in rows %}
+      <tr>
+        <td class="px-5 py-2.5 text-slate-500">{{ r["seq"] }}</td>
+        <td class="px-5 py-2.5 text-slate-900">{{ "%.1f"|format(r["temperature"]) }} °C</td>
+        <td class="px-5 py-2.5 text-slate-900">{{ "%.2f"|format(r["pressure"]) }} hPa</td>
+        <td class="px-5 py-2.5 text-slate-500">{{ r["received_at"][:19].replace("T", " ") }} UTC</td>
+      </tr>
+      {% endfor %}
+      {% if not rows %}
+      <tr><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
