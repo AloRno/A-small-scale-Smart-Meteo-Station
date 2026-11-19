@@ -26,7 +26,7 @@ deploy:
 		[ -f $(FIRMWARE)/$$f ] && echo ">> copying $$f" \
 			&& $(MPREMOTE) connect $(DEVICE) fs cp $(FIRMWARE)/$$f :$$f; \
 	done; \
-	@if [ -f .env ]; then \
+	if [ -f .env ]; then \
 		echo ">> copying .env"; \
 		$(MPREMOTE) connect $(DEVICE) fs cp .env :.env; \
 	else \
