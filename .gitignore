@@ -11,6 +11,9 @@ Documentation/Latex_Sources/*.synctex.gz
 # Planning files (never committed)
 planning/
 
+# Claude Code local settings/skills
+.claude/
+
 # Firmware secrets (Wi-Fi credentials, API key, server URL)
 firmware/config.py
 
