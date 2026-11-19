@@ -1,7 +1,194 @@
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.aux
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.fdb_latexmk
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.fls
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.log
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.out
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.pdf
-Documentation/Latex_Sources/Submission_of_Idea_&_Implementation_Plan.synctex.gz
+# ---- Project-specific ----
+
+# LaTeX build artifacts
+Documentation/Latex_Sources/*.aux
+Documentation/Latex_Sources/*.fdb_latexmk
+Documentation/Latex_Sources/*.fls
+Documentation/Latex_Sources/*.log
+Documentation/Latex_Sources/*.out
+Documentation/Latex_Sources/*.synctex.gz
+
+# Planning files (never committed)
+planning/
+
+# Firmware secrets (Wi-Fi credentials, API key, server URL)
+firmware/config.py
+
+# macOS
+.DS_Store
+
+# MicroPython tooling
+*.mpy
+.mpremote/
+
+# ---- Python template (github/gitignore) ----
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[codz]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py.cover
+*.lcov
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+# .python-version
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule*
+celerybeat.pid
+
+# Redis
+*.rdb
+*.aof
+*.pid
+
+# RabbitMQ
+mnesia/
+rabbitmq/
+rabbitmq-data/
+
+# ActiveMQ
+activemq-data/
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.envrc
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Conda environments
+conda-meta/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs/Zensical documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# PyCharm
+# .idea/
+
+# Abstra
+.abstra/
+
+# Visual Studio Code
+# .vscode/
+# Temporary file for partial code execution
+tempCodeRunnerFile.py
+
+# Ruff stuff:
+.ruff_cache/
+
+# PyPI configuration file
+.pypirc
+
+# Marimo
+marimo/_static/
+marimo/_lsp/
+__marimo__/
+
+# Streamlit
+.streamlit/secrets.toml
