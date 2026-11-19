@@ -17,6 +17,9 @@ planning/
 # Firmware secrets (Wi-Fi credentials, API key, server URL)
 firmware/config.py
 
+# Backend runtime data (SQLite volume)
+backend/data/
+
 # macOS
 .DS_Store
 

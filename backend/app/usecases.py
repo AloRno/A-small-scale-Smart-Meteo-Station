@@ -1,0 +1,91 @@
+"""Domain logic and rules: validation, forecast, clothing hints."""
+
+TEMP_MIN = -60
+TEMP_MAX = 80
+PRESSURE_MIN = 800.0
+PRESSURE_MAX = 1100.0
+
+ALLOWED_SETTINGS = ("sample_interval", "buffer_size", "height_asl", "led_state")
+
+
+def validate_reading(data):
+    """Returns a list of error strings; empty list means the packet is valid."""
+    errors = []
+    for key in ("seq", "temperature", "pressure"):
+        if key not in data:
+            errors.append(f"missing field: {key}")
+        elif not isinstance(data[key], (int, float)) or isinstance(data[key], bool):
+            errors.append(f"{key} must be a number")
+        elif key == "seq" and data[key] < 0:
+            errors.append("seq must be 0 or greater")
+        elif key == "temperature" and not TEMP_MIN < data[key] < TEMP_MAX:
+            errors.append(f"temperature outside range ({TEMP_MIN} to {TEMP_MAX} C)")
+        elif key == "pressure" and not PRESSURE_MIN < data[key] < PRESSURE_MAX:
+            errors.append(f"pressure outside range ({PRESSURE_MIN} to {PRESSURE_MAX} hPa)")
+    return errors
+
+
+def validate_settings(data):
+    """Returns a dict of accepted keys or a list of error strings."""
+    if not data or not isinstance(data, dict):
+        return ["body must be a JSON object with settings keys"]
+    errors = []
+    values = {}
+    for key, value in data.items():
+        if key not in ALLOWED_SETTINGS:
+            errors.append(f"unknown setting: {key}")
+        elif not isinstance(value, (int, float)) or isinstance(value, bool):
+            errors.append(f"{key} must be a number")
+        elif value < 0:
+            errors.append(f"{key} must be 0 or greater")
+        else:
+            values[key] = value
+    return errors if errors else values
+
+
+def forecast(readings):
+    """Classifies recent pressure trend and suggests clothing.
+
+    Uses the two halves of the received window: the mean pressure of each
+    half decides rising (better), falling (worse) or stable.
+    """
+    window = readings[-24:]
+    if len(window) < 4:
+        return {
+            "weather": "not enough data",
+            "temperature_hint": temperature_hint(
+                window[-1]["temperature"] if window else None
+            ),
+        }
+
+    half = len(window) // 2
+    older = sum(r["pressure"] for r in window[:half]) / half
+    newer = sum(r["pressure"] for r in window[half:]) / (len(window) - half)
+    delta = newer - older
+
+    THRESHOLD = 0.1  # hPa between the halves counts as a change
+    if delta > THRESHOLD:
+        weather = "improving"
+    elif delta < -THRESHOLD:
+        weather = "worsening"
+    else:
+        weather = "stable"
+
+    return {
+        "weather": weather,
+        "pressure_delta_hpa": round(delta, 2),
+        "temperature_hint": temperature_hint(window[-1]["temperature"]),
+    }
+
+
+def temperature_hint(temperature):
+    """Clothing suggestion from the current temperature."""
+    if temperature is None:
+        return "no data yet"
+    if temperature >= 22:
+        return "t-shirt weather"
+    if temperature >= 15:
+        return "a light jacket is enough"
+    if temperature >= 5:
+        return "wear a warm jacket"
+    return "coat and layers, it is cold"
