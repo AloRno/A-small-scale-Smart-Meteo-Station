@@ -21,14 +21,20 @@ function rowHtml(r) {
   </tr>`;
 }
 
-function renderReadings(rows) {
+function renderReadings(allRows) {
+  lastRows = allRows;
   const body = document.getElementById("readings-rows");
-  if (!rows.length) {
+  const visible = expanded ? allRows : allRows.slice(-COLLAPSED_ROWS);
+  if (!visible.length) {
     body.innerHTML =
       '<tr><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>';
-    return;
+  } else {
+    body.innerHTML = visible.map(rowHtml).join("");
   }
-  body.innerHTML = rows.map(rowHtml).join("");
+  const btn = document.getElementById("toggle-rows");
+  if (btn && allRows.length > COLLAPSED_ROWS) {
+    btn.textContent = expanded ? "Show last 5" : "Show all";
+  }
 }
 
 function renderFreshness(latestReceivedAt) {
@@ -74,11 +80,22 @@ async function poll() {
 
 let pollTimer = null;
 let POLL_MS = 5000;
+let COLLAPSED_ROWS = 5;
+let expanded = false;
+let lastRows = [];
 
 function restartPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(poll, POLL_MS);
 }
+
+// table expand/collapse
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#toggle-rows")) {
+    expanded = !expanded;
+    renderReadings(lastRows);
+  }
+});
 
 // Preline dropdown drives the refresh interval (client-side only)
 document.querySelectorAll("[data-poll]").forEach((a) => {
