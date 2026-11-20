@@ -1,0 +1,40 @@
+<!-- Collapsible: SSR shows the latest 5 rows; static/app.js re-renders the
+     body on each poll and on toggle. Keep cells and classes identical in both. -->
+{% macro readings_table(rows, visible=5) %}
+<div class="bg-white rounded-2xl shadow-sm">
+  <div class="flex items-center justify-between px-5 pt-4">
+    <p class="text-sm font-medium text-slate-500">Recent readings
+      <span class="text-slate-400">({{ rows|length }})</span>
+    </p>
+    {% if rows|length > visible %}
+    <button type="button" id="toggle-rows"
+            class="py-1.5 px-3 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
+      Show all
+    </button>
+    {% endif %}
+  </div>
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-slate-500 text-left">
+      <tr>
+        <th class="px-5 py-3 font-medium">Seq</th>
+        <th class="px-5 py-3 font-medium">Temperature</th>
+        <th class="px-5 py-3 font-medium">Pressure</th>
+        <th class="px-5 py-3 font-medium">Received</th>
+      </tr>
+    </thead>
+    <tbody id="readings-rows" class="divide-y divide-slate-100">
+      {% for r in rows[-visible:] %}
+      <tr>
+        <td class="px-5 py-2.5 text-slate-500">{{ r["seq"] }}</td>
+        <td class="px-5 py-2.5 text-slate-900">{{ "%.1f"|format(r["temperature"]) }} °C</td>
+        <td class="px-5 py-2.5 text-slate-900">{{ "%.2f"|format(r["pressure"]) }} hPa</td>
+        <td class="px-5 py-2.5 text-slate-500">{{ r["received_at"][:19].replace("T", " ") }} UTC</td>
+      </tr>
+      {% endfor %}
+      {% if not rows %}
+      <tr><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

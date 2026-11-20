@@ -1,0 +1,13 @@
+# build context is the repo root; the image only needs the deps + backend/app
+.git
+.venv
+.claude
+.env
+planning
+Documentation
+firmware
+backend/data
+backend/tests
+Makefile
+Draft_Controller.py
+*.uf2

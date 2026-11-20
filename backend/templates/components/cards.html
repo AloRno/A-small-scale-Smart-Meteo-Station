@@ -1,0 +1,27 @@
+{% macro stat_card(id, label, sub, value, unit) %}
+<div class="bg-white rounded-2xl shadow-sm p-5">
+  <p class="text-sm text-slate-500">{{ label }}</p>
+  <p class="text-3xl font-semibold text-slate-900 mt-1">
+    <span id="{{ id }}-value">{{ value if value is not none else '--' }}</span>
+    <span id="{{ id }}-unit" class="text-lg text-slate-400 font-normal">{{ unit }}</span>
+  </p>
+  <p id="{{ id }}-sub" class="text-sm text-slate-500 mt-1">{{ sub }}</p>
+</div>
+{% endmacro %}
+
+{% macro freshness(dot_class, label) %}
+<div class="flex items-center gap-2 text-sm text-slate-500">
+  <span id="fresh-dot" class="w-2.5 h-2.5 rounded-full {{ dot_class }}"></span>
+  <span id="fresh-label">{{ label }}</span>
+</div>
+{% endmacro %}
+
+{% macro hint_card(label, text, weather) %}
+<div class="bg-white rounded-2xl shadow-sm p-5">
+  <p class="text-sm text-slate-500">{{ label }}</p>
+  <p id="hint-text" class="text-lg text-slate-900 mt-1">{{ text }}</p>
+  <p id="hint-weather" class="{{ '' if weather else 'hidden' }} mt-2 text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 inline-block">
+    {{- ('trend: ' ~ weather) if weather -}}
+  </p>
+</div>
+{% endmacro %}
