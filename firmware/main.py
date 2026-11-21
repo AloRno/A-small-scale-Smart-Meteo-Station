@@ -6,6 +6,7 @@ import network
 import requests
 import settings
 import ubinascii
+from statusLed import StatusLed
 
 # Sensor Initialization
 bus = I2C(0, sda=Pin(0), scl=Pin(1))
@@ -63,6 +64,18 @@ def updateSeq(seq):
     seq += 1
     return seq % 256
 
+"""
+Apply the configuration received from the Server
+"""
+def applyConfiguration(ack):
+    global sample_intervall, buffer_size
+    if "sample_interval" in ack:
+        sample_intervall = float(ack["sample_interval"])
+    if "buffer_size" in ack:
+        buffer_size = int(ack["buffer_size"])
+    if "led" in ack:
+        led.set(str(ack["led"]))
+
 # The main
 # Wait 2s on boot so MicroPico vREPL can connect without interrupting CYW43 SPI init
 time.sleep(2)
@@ -77,17 +90,17 @@ time.sleep_ms(200)
 wlan.config(pm=0xa11140) # Disable power saving 
 
 # --- The PIN will be the output on the board ---
-led = Pin("LED", mode=Pin.OUT)
+# led = Pin("LED", mode=Pin.OUT)
+led = StatusLed()
 
+led.set("WIFI")
 if not wlan.isconnected():
     wlan.connect(settings.WIFI_SSID, settings.WIFI_PASS)
     while not wlan.isconnected():
-        print("Waiting for Wi-Fi...")
+        # print("Waiting for Wi-Fi...")
         time.sleep(1)
-        led.toggle() # The pin blinks when the board tries to connect to the Wi-Fi
+led.set("CONNECTED")
 
-led.high()
-print("ifconfig Pico:", wlan.ifconfig(), "-> Target:", endpoint_data)
 
 while True:
     try:
@@ -105,12 +118,15 @@ while True:
             }
             seq = updateSeq(seq)
 
-            response = requests.post(endpoint_data, json=json_data, timeout = 5)
+            response = requests.post(endpoint_data, json=json_data)
+            if response.status_code == 200:
+                    applyConfiguration(response.json())
             response.close()
 
         time.sleep(sample_intervall)
     except KeyboardInterrupt as e:
+        led.set("OFF")
         print("Interrupt via keyboard")
-        led.low()    
+        exit(1)
 
 
