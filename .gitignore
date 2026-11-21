@@ -23,10 +23,12 @@ backend/data/
 # macOS
 .DS_Store
 
-# MicroPython tooling
+# MicroPython tooling & IDE
 *.mpy
 *.uf2
 .mpremote/
+.micropico
+.vscode/
 
 # ---- Python template (github/gitignore) ----
 

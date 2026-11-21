@@ -1,110 +1,116 @@
-# Smart Meteo Station firmware — Raspberry Pi Pico W + BMP280
-# Samples temp/pressure, averages N readings, POSTs to the Flask backend.
-# The server's ACK returns config (sample_interval, buffer_size, height_asl, led)
-# which is applied on the fly.
-
 from machine import Pin, I2C
-from bmp280 import BMP280
-from time import sleep_ms
+import machine
 import time
+from bmp280 import BMP280
 import network
 import requests
-
 import settings
+import ubinascii
 
-# --- Runtime config (from .env, updated by server ACK) ---
-sample_interval = settings.SAMPLE_INTERVAL      # seconds between samples
-buffer_size = settings.SAMPLE_BUFFER_SIZE       # N samples per average
-height_asl = settings.HEIGHT_ASL                # meters above sea level
-
-seq = 0
-buffer = []
+# Sensor Initialization
 bus = I2C(0, sda=Pin(0), scl=Pin(1))
 bmp = BMP280(bus)
+
+buffer = []
+
+# Runtime Configuration
+# Read from .env
+# Gets periodically updated by server ACK
+buffer_size = settings.SAMPLE_BUFFER_SIZE                    # Number of samples to consider in the average
+sample_intervall = settings.SAMPLE_INTERVAL                  # Time interval between samples
+height_asl = settings.HEIGHT_ASL                             # meters above sea level 
+DEVICE_ID = ubinascii.hexlify(machine.unique_id()).decode()  # Device ID (N.B: It is not the MAC)
+
+# Server Settings
+endpoint_data = 'http://' + str(settings.SERVER_HOST) + ':' + str(settings.SERVER_PORT) + '/readings'
+
+'''
+Converts Pressure in hPa
+'''
+def convertPressure(rawPressure) :
+    return rawPressure / 100
+
+
+'''
+Normalize pressure already converted in hPa wrt
+the one measured at level of the sea
+'''
+def normalizePressure(hPaPressure) :
+    return hPaPressure + (height_asl /8.3)
+
+
+'''
+Computes averages for pressure and temperature in order to
+reduce noise
+'''
+def computeAverages(buffer):
+    tempSum = 0
+    pressureSum = 0
+    
+    for item in buffer:
+        tempSum += item[0]
+        pressureSum += item[1]
+    
+    return [tempSum/buffer_size, pressureSum/buffer_size]
+
+'''
+Logic to update the sequence number.
+Sequence number is a number in [0,255]
+this limitation keeps the memory allocation to a
+single Byte.
+'''
+def updateSeq(seq):
+    seq += 1
+    return seq % 256
+
+# The main
+# Wait 2s on boot so MicroPico vREPL can connect without interrupting CYW43 SPI init
+time.sleep(2)
+
+# --- Counter for the sequence number implementation ---
+seq = 0
+
+# Connect to Wi-Fi (init CYW43 before Pin("LED"), which lives on the CYW43 chip)
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+time.sleep_ms(200)
+wlan.config(pm=0xa11140) # Disable power saving 
+
+# --- The PIN will be the output on the board ---
 led = Pin("LED", mode=Pin.OUT)
 
-
-def normalize_pressure(pa):
-    """Pa -> hPa, then sea-level normalization per station height."""
-    hpa = pa / 100
-    return hpa + (height_asl / 8.3)
-
-
-def connect_wifi(timeout_s=30):
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    wlan.config(pm=0xA11140)  # disable power saving
+if not wlan.isconnected():
     wlan.connect(settings.WIFI_SSID, settings.WIFI_PASS)
-    t0 = time.ticks_ms()
     while not wlan.isconnected():
-        if time.ticks_diff(time.ticks_ms(), t0) > timeout_s * 1000:
-            raise OSError("wifi connect timeout, status %d" % wlan.status())
-        sleep_ms(500)
-    led.high()
-    return wlan
+        print("Waiting for Wi-Fi...")
+        time.sleep(1)
+        led.toggle() # The pin blinks when the board tries to connect to the Wi-Fi
 
+led.high()
+print("ifconfig Pico:", wlan.ifconfig(), "-> Target:", endpoint_data)
 
-def apply_ack(ack):
-    """Apply server piggyback config from the /api/reading ACK."""
-    global sample_interval, buffer_size, height_asl
-    if "sample_interval" in ack:
-        sample_interval = float(ack["sample_interval"])
-    if "buffer_size" in ack:
-        buffer_size = int(ack["buffer_size"])
-    if "height_asl" in ack:
-        height_asl = float(ack["height_asl"])
-    if "led" in ack:
-        if int(ack["led"]):
-            led.high()
-        else:
-            led.low()
-    # buffer can only shrink safely; clear it when the size changed
-    # so a half-filled buffer never waits for a stale count
-    if len(buffer) > buffer_size:
-        buffer.clear()
-    print("ack applied:", "interval", sample_interval, "buffer", buffer_size,
-          "height", height_asl, "led", ack.get("led"))
-
-
-def send_packet():
-    global seq
-    avg_temp = sum(t for t, p in buffer) / len(buffer)
-    avg_pa = sum(p for t, p in buffer) / len(buffer)
-    packet = {
-        "seq": seq,
-        "temperature": round(avg_temp, 2),
-        "pressure": round(normalize_pressure(avg_pa), 2),
-    }
-    buffer.clear()
-    response = None
+while True:
     try:
-        response = requests.post(
-            "http://%s:%s/api/reading" % (settings.SERVER_HOST, settings.SERVER_PORT),
-            json=packet,
-        )
-        print("POST", packet, "->", response.status_code)
-        if response.status_code == 200:
-            apply_ack(response.json())
-            seq += 1
-        response.close()
-    except OSError as e:
-        print("POST failed:", e)
-    finally:
-        if response:
+        buffer.append([bmp.temperature, bmp.pressure])
+        if(len(buffer) == buffer_size):
+            data = computeAverages(buffer)
+            buffer.clear()
+            data[1] = normalizePressure(convertPressure(data[1]))
+
+            json_data = {
+                "device_id": DEVICE_ID,
+                "seq": seq,
+                "temperature": data[0],
+                "pressure": data[1]
+            }
+            seq = updateSeq(seq)
+
+            response = requests.post(endpoint_data, json=json_data, timeout = 5)
             response.close()
 
+        time.sleep(sample_intervall)
+    except KeyboardInterrupt as e:
+        print("Interrupt via keyboard")
+        led.low()    
 
-# --- Main loop ---
-led.high()  # on while booting
-try:
-    connect_wifi()
-    print("wifi ok:", network.WLAN(network.STA_IF).ifconfig())
-    while True:
-        buffer.append((bmp.temperature, bmp.pressure))
-        if len(buffer) >= buffer_size:
-            send_packet()
-        sleep_ms(int(sample_interval * 1000))
-except KeyboardInterrupt:
-    print("exit")
-finally:
-    led.low()
+
