@@ -17,12 +17,12 @@ class StatusLed:
 
         if state == "OFF": # LED OFF
             self.pin.low()
-        elif state == "CONNECTED": 
+        elif state == "CONNECTED": # Connected to the network, server is not alive
             self.pin.high()
         elif state == "WIFI": # Searching for Wi-Fi
             # Blinks every 150 ms
             self.timer.init(period=150, mode=Timer.PERIODIC, callback=self._toggle)
-        elif state == "WORKING": # Normal operation mode
+        elif state == "WORKING": # The Server is alive
             # Blink every 1000 ms
             self.timer.init(period=1000, mode=Timer.PERIODIC, callback=self._toggle)
 

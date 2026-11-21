@@ -23,6 +23,7 @@ height_asl = settings.HEIGHT_ASL                             # meters above sea 
 DEVICE_ID = ubinascii.hexlify(machine.unique_id()).decode()  # Device ID (N.B: It is not the MAC)
 
 # Server Settings
+# SERVER_HOST and SERVER_PORT must be defined in .env
 endpoint_data = 'http://' + str(settings.SERVER_HOST) + ':' + str(settings.SERVER_PORT) + '/readings'
 
 '''
@@ -76,6 +77,19 @@ def applyConfiguration(ack):
     if "led" in ack:
         led.set(str(ack["led"]))
 
+'''
+Logic to connect the controller to the Wi-Fi
+credentials must be defined in .env
+'''
+def attemptConnection():
+    led.set("WIFI")
+    if not wlan.isconnected():
+        wlan.connect(settings.WIFI_SSID, settings.WIFI_PASS)
+        while not wlan.isconnected():
+            # print("Waiting for Wi-Fi...")
+            time.sleep(1)
+        led.set("CONNECTED")
+
 # The main
 # Wait 2s on boot so MicroPico vREPL can connect without interrupting CYW43 SPI init
 time.sleep(2)
@@ -93,17 +107,10 @@ wlan.config(pm=0xa11140) # Disable power saving
 # led = Pin("LED", mode=Pin.OUT)
 led = StatusLed()
 
-led.set("WIFI")
-if not wlan.isconnected():
-    wlan.connect(settings.WIFI_SSID, settings.WIFI_PASS)
-    while not wlan.isconnected():
-        # print("Waiting for Wi-Fi...")
-        time.sleep(1)
-led.set("CONNECTED")
-
-
 while True:
     try:
+        if wlan.isconnected() == False:
+            attemptConnection()
         buffer.append([bmp.temperature, bmp.pressure])
         if(len(buffer) == buffer_size):
             data = computeAverages(buffer)
@@ -118,15 +125,21 @@ while True:
             }
             seq = updateSeq(seq)
 
-            response = requests.post(endpoint_data, json=json_data)
-            if response.status_code == 200:
-                    applyConfiguration(response.json())
-            response.close()
+            response = None # Otherwise response will not be defined in case the Controller try to reach the server before the server is active
+            try:
+                response = requests.post(endpoint_data, json=json_data, timeout = 5)
+                if response.status_code == 200:
+                        applyConfiguration(response.json())
+            except OSError as e:
+                led.set("CONNECTED")  
+            finally:
+                if response is not None:
+                    response.close()
 
         time.sleep(sample_intervall)
     except KeyboardInterrupt as e:
-        led.set("OFF")
+        led.stop()
         print("Interrupt via keyboard")
-        exit(1)
+        break
 
 
