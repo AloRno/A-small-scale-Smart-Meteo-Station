@@ -7,6 +7,8 @@ Documentation/Latex_Sources/*.fls
 Documentation/Latex_Sources/*.log
 Documentation/Latex_Sources/*.out
 Documentation/Latex_Sources/*.synctex.gz
+Documentation/Submission_of_Idea_&_Implementation_Plan.pdf
+Documentation/main.pdf
 
 # Planning files (never committed)
 planning/
