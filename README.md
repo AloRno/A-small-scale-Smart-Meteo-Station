@@ -30,7 +30,7 @@ The system is organized as a three-tier pipeline (**Edge Node $\rightarrow$ Flas
    Once the buffer reaches `buffer_size` ($N$) samples, the controller:
    - Computes the arithmetic mean of temperature and pressure (`computeAverages`) to filter out sensor noise.
    - Converts pressure from Pascals to Hectopascals ($P_{\text{hPa}} = P_{\text{Pa}} / 100$).
-   - Normalizes pressure to sea level using the station's altitude (`height_asl`): $P_0 = P_{\text{hPa}} + (\text{height\_asl} / 8.3)$.
+   - Normalizes pressure to sea level using the station's altitude (`height_asl`):
 3. **Output Control (`StatusLed`):**  
    A hardware-timer-driven state machine ([`firmware/statusLed.py`](firmware/statusLed.py)) controls the onboard LED to indicate the real-time status of the system:
    - **`OFF`**: LED off (device unpowered or stopped).
