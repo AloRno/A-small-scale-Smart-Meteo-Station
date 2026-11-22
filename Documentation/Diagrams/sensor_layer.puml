@@ -1,0 +1,35 @@
+@startuml
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam activity {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    ArrowColor #334155
+    DiamondBackgroundColor #E2E8F0
+    DiamondBorderColor #334155
+}
+
+start
+
+:Init BMP280 (I2C0);
+
+repeat
+
+    repeat
+        :Read raw (T, P);
+        :Append to buffer;
+        :Wait sample_interval;
+    repeat while (Buffer full?) is (no) not (yes)
+
+    partition "Edge Processing" {
+        :1. Compute average & clear buffer;
+        :2. Convert pressure (Pa -> hPa);
+        :3. Normalize pressure to sea level;
+    }
+
+    :Pass (avg_T, norm_P) to Networking Layer;
+
+repeat while (Running?) is (yes)
+
+stop
+@enduml

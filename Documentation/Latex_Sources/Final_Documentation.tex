@@ -1,62 +1,155 @@
-\documentclass{article}
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.2cm]{geometry}
 \usepackage{graphicx}
+\usepackage{float}
 
-\title{Your Project Name}
-\author{name1, name2, name3, name4}
-\date{}
+\title{A Small-Scale Smart Meteo Station}
+\author{Jonas Herbert, Vinayaka Kirani Srinatha, Carlo Ravelli, Angelo Rubino}
+\date{\vspace{-1.5em}}
 
 \begin{document}
 
 \maketitle
 
 \section{Introduction}
-The project MUST implement the following functionality:
+The goal of this project is to design and implement a small-scale smart meteorological station that collects local environmental measurements (temperature and barometric pressure), performs edge noise filtering and sea-level pressure normalization on a microcontroller, and transmits the processed readings over Wi-Fi to a backend server. The server stores the time-series data, computes short-term barometric weather forecasts and temperature-based clothing recommendations, and exposes a user interface for monitoring and remote device configuration.
+
+The project implements the following mandatory functionalities:
 
 \begin{enumerate}
 \item \textbf{Sensor Data Collection:}
-	\begin{itemize}
-	\item Collect data from sensors with the Raspberry Pi Pico W.
-	\end{itemize}
+The Controller periodically reads multiple samples of temperature ($^\circ\mathrm{C}$) and barometric pressure ($\mathrm{Pa}$) from a BMP280 sensor over I2C and stores them in a local buffer of configurable size.
+
 \item \textbf{Data Processing:}
-	\begin{itemize}
-	\item Implement data processing on the Pico W.
-	\end{itemize}
+Once the buffer is full, the Controller filters out high-frequency sensor noise by computing the arithmetic average of the gathered samples, converts the pressure from $\mathrm{Pa}$ to $\mathrm{hPa}$, and normalizes the pressure to sea level using the station's configured altitude. On the backend, the Server validates incoming packets and analyzes recent pressure trends ($\Delta P$) to classify weather evolution and generate clothing hints.
+
 \item \textbf{Output Control:}
-	\begin{itemize}
-	\item Control output devices based on processed sensor data.
-	\item Result can be displayed with, e.g.,  LED, OLED, or Android/IOS App.
-	\end{itemize}
+The onboard LED displays distinct blinking patterns according to the operational and connectivity state detected by the Controller. Its state can also be updated dynamically via the Server's HTTP acknowledgement (ACK) payload. The states indicated by the LED are:
+\begin{itemize}
+	\item \textbf{OFF}: The LED is turned off (the device is unpowered or execution has been stopped).
+	\item \textbf{WIFI}: The LED blinks rapidly (every $150\,\mathrm{ms}$). This indicates that the Controller is powered on and actively attempting to connect to the Wi-Fi network.
+	\item \textbf{CONNECTED}: The LED remains solid ON without blinking. This indicates that the Controller is connected to the Wi-Fi network, but the Server is currently unreachable or not responding.
+	\item \textbf{WORKING}: The LED blinks once every second ($1000\,\mathrm{ms}$ period). This indicates normal end-to-end operation, where the Controller is successfully transmitting readings and receiving valid HTTP \texttt{200 OK} ACK responses from the Server.
+\end{itemize}
 \end{enumerate}
 
 \noindent
-Further, the project MUST implement AT LEAST TWO of the functionalities below:
+Furthermore, the project implements the following additional functionalities:
 \begin{enumerate}
 \item \textbf{Wireless Connectivity:}
+The Controller communicates wirelessly with a Flask backend Server over Wi-Fi using HTTP \texttt{POST} requests containing compact JSON payloads. Each JSON ACK response from the Server piggybacks updated runtime configuration parameters back to the Controller. The firmware is also resilient to server downtime: if a request times out or fails, the Controller catches the network exception, switches the LED back to \textbf{CONNECTED}, closes the socket, and automatically resumes transmission once the Server comes back online.
+
+\item \textbf{Mobile App / User Interface:}
 	\begin{itemize}
-	\item Wireless communication with MQTT or HTTP should be implemented. Wi-Fi and Bluetooth can be for wireless connectivity. Pico W has onboard Wi-Fi module available. Bluetooth requires an external module.
-	\end{itemize}
-\item \textbf{Cloud integration:}
-	\begin{itemize}
-	\item Integrate with cloud platforms such as Infuxdb, Mangodb, AWS IoT or Google
-	\end{itemize}
-\item \textbf{Mobile App:}
-	\begin{itemize}
-	\item Develop Android/iOS applications for real-time data visualization and control, utilizing MQTT broker for sending and receiving data. Simple tools like MIT app inventor can be utilized for that purpose
-	\end{itemize}
-\item \textbf{Security:}
-	\begin{itemize}
-	\item Incorporate data encryption
-	\end{itemize}
-\item \textbf{Edge Machine Learning:}
-	\begin{itemize}
-	\item Implement edge-based machine learning models on the Pico W.
+	\item \textit{TODO: Describe the client application / dashboard used for real-time visualization of forecasts, clothing suggestions, historical readings, and remote configuration of Controller parameters.}
 	\end{itemize}
 \end{enumerate}
 
-In this section, describe your application, and which of the above functionalities it implements. Provide the overall view of the application area, zooming in the particular application you've implemented.  
-
 \section{Architecture}
-Describe here, with illustrations, your applications's sensor layer, networking layer, and data management layer.
+The overall architecture is a three-tier pipeline in which the sensor node gathers raw temperature and pressure measurements, filters out noise and normalizes pressure at the edge, and transmits the processed packets over HTTP to a Flask backend server. The server persists the readings, generates short-term weather forecasts and clothing suggestions, and exposes this information to the end user via a client application/dashboard. The user interface can also be used to remotely configure Controller parameters, such as the sampling interval, buffer size, and altitude above sea level, which are delivered to the board on subsequent HTTP ACK responses.
+
+\subsection{Sensor Layer}
+The Sensor Layer consists of a \textbf{BMP280} digital environmental sensor connected to the \textbf{Raspberry Pi Pico W} microcontroller over the \texttt{I2C0} bus (\texttt{SDA} on \texttt{GP0}, \texttt{SCL} on \texttt{GP1}). Rather than streaming raw, noisy measurements over the network, the Controller executes a local data acquisition and processing pipeline (shown in Figure~\ref{fig:sensor_layer}):
+\begin{enumerate}
+    \item \textbf{Sample Buffering}: At every \texttt{sample\_interval} seconds, the Controller reads a pair of raw temperature ($^\circ\mathrm{C}$) and pressure ($\mathrm{Pa}$) values from the BMP280 registers and appends them to a local buffer until \texttt{buffer\_size} ($N$) samples are collected.
+    \item \textbf{Noise Filtering (\texttt{computeAverages})}: Once the buffer is full, the Controller computes the arithmetic mean of the $N$ temperature and pressure readings to cancel high-frequency sensor noise, and clears the buffer for the next cycle.
+    \item \textbf{Unit Conversion (\texttt{convertPressure})}: The averaged raw pressure is converted from Pascals to Hectopascals ($P_{\mathrm{hPa}} = P_{\mathrm{Pa}} / 100$).
+    \item \textbf{Sea-Level Normalization (\texttt{normalizePressure})}: To make barometric readings comparable across different elevations, the pressure is normalized to sea level using the configured station altitude (\texttt{height\_asl}) via $P_0 = P_{\mathrm{hPa}} + (\texttt{height\_asl} / 8.3)$.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[height=0.48\textheight, keepaspectratio]{../Diagrams/sensor_layer.png}
+    \caption{Sensor Layer data acquisition and edge processing workflow.}
+    \label{fig:sensor_layer}
+\end{figure}
+
+\subsection{Networking Layer}
+\subsubsection{Controller to Server Communication}
+Communication between the Controller and the Flask Server occurs over a 2.4\,GHz Wi-Fi connection using the HTTP protocol (\texttt{POST /readings}). During initialization, the Controller disables Wi-Fi power-saving mode on the onboard wireless chip to avoid packet drops, signals the connection attempt through the \textbf{WIFI} LED state, and transitions to \textbf{CONNECTED} once associated with the access point.
+
+Instead of running an HTTP server on the resource-constrained microcontroller, the system uses a \textbf{piggybacked acknowledgement (ACK)} mechanism: every telemetry \texttt{POST} request returns a JSON response carrying updated runtime configuration parameters and the target LED state.
+
+To guarantee \textbf{resilience against server crashes or network outages}, each HTTP \texttt{POST} request is executed with a $5\,\mathrm{s}$ timeout inside a fault-tolerant block (illustrated in Figure~\ref{fig:networking_layer}):
+\begin{itemize}
+    \item \textbf{Normal Operation (\texttt{HTTP 200 OK})}: The Controller parses the piggybacked JSON ACK, updates its runtime parameters (\texttt{sample\_interval}, \texttt{buffer\_size}, and LED state to \textbf{WORKING}), and closes the response socket.
+    \item \textbf{Server Unreachable / Crash (\texttt{OSError})}: If the Server crashes or is unreachable, the Controller catches the exception without halting execution, reverts the LED to \textbf{CONNECTED} (solid ON), releases the socket in the \texttt{finally} block to prevent memory leaks, and continues sampling. As soon as the Server comes back online, subsequent \texttt{POST} requests succeed and normal communication resumes automatically.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[height=0.48\textheight, keepaspectratio]{../Diagrams/networking_layer.png}
+    \caption{Networking Layer sequence diagram: telemetry transmission, piggybacked ACK, and crash resilience.}
+    \label{fig:networking_layer}
+\end{figure}
+
+\noindent
+\begin{minipage}{\textwidth}
+\subsubsection*{1. Uplink Telemetry Packet (Controller $\rightarrow$ Server)}
+Once \texttt{buffer\_size} samples have been averaged and normalized, the Controller sends a JSON payload via \texttt{HTTP POST /readings}. The following is an example:
+\begin{verbatim}
+{
+  "device_id": "e6614103e74f2a2e",
+  "seq": 42,
+  "temperature": 21.35,
+  "pressure": 1014.81
+}
+\end{verbatim}
+
+The structure of the uplink telemetry packet is formally described the following Table:
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{2.8cm}|p{6.5cm}|}
+\hline
+\textbf{Field} & \textbf{Type} & \textbf{Unit / Range} & \textbf{Description} \\ \hline
+\texttt{device\_id} & \texttt{string} & Hex string & Unique board hardware identifier derived from \texttt{machine.unique\_id()} (\textbf{N.B:} This is \textbf{NOT} the MAC address). \\ \hline
+\texttt{seq} & \texttt{int} & $[0, 255]$ (1\,B) & Monotonic sequence number updated via $\texttt{seq} = (\texttt{seq} + 1) \bmod 256$ to keep memory usage to a single byte and track packet loss. \\ \hline
+\texttt{temperature} & \texttt{float} & $^\circ\mathrm{C}$ & Arithmetic mean of \texttt{buffer\_size} raw temperature samples. \\ \hline
+\texttt{pressure} & \texttt{float} & $\mathrm{hPa}$ & Arithmetic mean of \texttt{buffer\_size} pressure samples, converted from $\mathrm{Pa}$ to $\mathrm{hPa}$ and normalized to sea level. \\ \hline
+\end{tabular}
+\caption{Uplink telemetry JSON packet structure (\texttt{POST /readings}).}
+\label{tab:uplink_json}
+\end{table}
+\end{minipage}
+
+\vspace{1em}
+\noindent
+\begin{minipage}{\textwidth}
+\subsubsection*{2. Downlink Piggybacked ACK (Server $\rightarrow$ Controller)}
+Upon receiving a telemetry packet, the Flask Server replies with \texttt{HTTP 200 OK} and a JSON configuration payload. The following is an example:
+\begin{verbatim}
+{
+  "sample_interval": 0.5,
+  "buffer_size": 10,
+  "height_asl": 15.0,
+  "led": "WORKING"
+}
+\end{verbatim}
+
+The structure of the downlink piggybacked ACK packet is formally described in the following Table:
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{2.8cm}|p{6.5cm}|}
+\hline
+\textbf{Field} & \textbf{Type} & \textbf{Unit / Values} & \textbf{Description} \\ \hline
+\texttt{sample\_interval} & \texttt{float} & $\mathrm{s}$ & Time interval between two consecutive sensor reads on the Controller. \\ \hline
+\texttt{buffer\_size} & \texttt{int} & samples & Number of samples collected in the buffer before computing the average and transmitting. \\ \hline
+\texttt{height\_asl} & \texttt{float} & $\mathrm{m}$ & Station altitude above sea level used for barometric pressure normalization. \\ \hline
+\texttt{led} & \texttt{string} & \texttt{OFF}, \texttt{WIFI}, \texttt{CONNECTED}, \texttt{WORKING} & Target state applied to the \texttt{StatusLed} state machine on the Controller. \\ \hline
+\end{tabular}
+\caption{Downlink piggybacked ACK JSON packet structure (\texttt{HTTP 200 OK}).}
+\label{tab:downlink_json}
+\end{table}
+\end{minipage}
+
+\vspace{1em}
+\subsubsection{Server to App Communication}
+\textit{Placeholder, here will be described how the communication between the application and the Flask Server works}
+\subsection{Data Management Layer}
+\textit{Placeholder for the description of data management made by the Flask Server}
 
 \section{Methods \& Tools}
 Provide here a detailed description of the implementation of the system functionality, along with any libraries, tools, and methods used.

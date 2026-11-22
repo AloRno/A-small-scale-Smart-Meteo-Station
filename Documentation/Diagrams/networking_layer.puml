@@ -1,0 +1,38 @@
+@startuml
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam shadowing false
+skinparam maxMessageSize 160
+
+participant "Controller\n(Pico W)" as Pico
+participant "Status LED" as LED
+participant "Wi-Fi Network" as WiFi
+participant "Flask Server" as Server
+
+== 1. Wi-Fi Connection ==
+Pico -> LED : Set state "WIFI" (fast blink)
+Pico -> WiFi : Connect to Wi-Fi
+WiFi --> Pico : Connection established
+Pico -> LED : Set state "CONNECTED" (solid ON)
+
+== 2. Telemetry Transmission & Server Crash Resilience ==
+loop Every N samples
+    Pico -> Pico : Build packet & increment seq
+    Pico -> Server : HTTP POST /readings (Telemetry JSON)
+    activate Server
+
+    alt Server Online
+        Server --> Pico : 200 OK (ACK with config & LED state)
+        deactivate Server
+        Pico -> Pico : Apply new configuration
+        Pico -> LED : Set state "WORKING" (slow blink)
+    else Server Offline or Crash
+        Server -x Pico : Request timeout / unreachable
+        Pico -> LED : Set state "CONNECTED" (solid ON)
+        note over Pico : Continues sampling without crashing;\nresumes when Server is back online
+    end
+
+    Pico -> Pico : Close socket
+end
+
+@enduml
