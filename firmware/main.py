@@ -69,13 +69,15 @@ def updateSeq(seq):
 Apply the configuration received from the Server
 """
 def applyConfiguration(ack):
-    global sample_intervall, buffer_size
+    global sample_intervall, buffer_size, height_asl
     if "sample_interval" in ack:
         sample_intervall = float(ack["sample_interval"])
     if "buffer_size" in ack:
         buffer_size = int(ack["buffer_size"])
     if "led" in ack:
         led.set(str(ack["led"]))
+    if "height_asl" in ack:
+        height_asl = float(ack["height_asl"])
 
 '''
 Logic to connect the controller to the Wi-Fi
