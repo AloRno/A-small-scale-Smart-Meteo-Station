@@ -24,7 +24,7 @@ DEVICE_ID = ubinascii.hexlify(machine.unique_id()).decode()  # Device ID (N.B: I
 
 # Server Settings
 # SERVER_HOST and SERVER_PORT must be defined in .env
-endpoint_data = 'http://' + str(settings.SERVER_HOST) + ':' + str(settings.SERVER_PORT) + '/readings'
+endpoint_data = 'http://' + str(settings.SERVER_HOST) + ':' + str(settings.SERVER_PORT) + '/api/readings'
 
 '''
 Converts Pressure in hPa
