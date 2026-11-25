@@ -1,7 +1,7 @@
 # A Small-Scale Smart Meteo Station
 
 **Course:** Internet of Things (`521043S-3007`) — Group 6  
-**Authors:** Jonas Herbert, Vinayaka Kirani Srinatha, Carlo Ravelli, Angelo Rubino
+**Authors:** Jonas Herbert, Vinayaka Kirani Srinatha, Carlo Ravelli, Angelo Rubino, Héctor Miranda G.
 
 A small-scale smart meteorological station built with a **Raspberry Pi Pico W** and a **BMP280** environmental sensor. The microcontroller collects raw temperature and barometric pressure readings, filters out high-frequency noise at the edge, normalizes pressure to sea level, and transmits compact JSON telemetry packets over Wi-Fi/HTTP to a **Flask backend server**. The server generates short-term weather forecasts and clothing suggestions for the client application while using each HTTP acknowledgement (ACK) to piggyback runtime configuration updates and LED state commands back to the microcontroller.
 
