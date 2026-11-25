@@ -32,11 +32,11 @@ practical clothing recommendations. the sensor
 collects temperature and barometric pressure readings, the controller performs local noise reduction
 and sea-level pressure normalization, and transmits compact JSON packets over Wi-Fi/HTTP
 to a Flask backend. \\\\ The server analyzes pressure trends ($\Delta P$) to estimate short-term weather changes,
-generates temperature-based comfort hints, and sends LED control states and
-configuration updates back to the microcontroller with each reply. A web
-dashboard allows users to view forecasts, comfort hints, and historical
-trends, as well as adjust sampling and configuration parameters. The
-dashboard is designed to be usable from a phone. Finally, the system will be evaluated through
+gives clothing advice, and sends LED control states and
+new settings back to the microcontroller with each reply. A web
+dashboard allows users to view forecasts, clothing advice, and past readings,
+as well as change how often the station measures, and other settings. The
+dashboard works well on a phone. Finally, the system will be evaluated through
 controlled experiments measuring latency, throughput, and packet loss.
 
 \section{Architecture}
@@ -66,9 +66,9 @@ We plan implement the following features:
     \item \textbf{Data Processing}: Noise cancelling pressure normalization directly on the sensor.
     \item \textbf{Output control}: Changing the controller's LED status according on the elaborated data.
     \item \textbf{Wireless Connectivity}: All the data will be sent over HTTP to a Flask's server
-    \item \textbf{Client Application}: A web dashboard to view the forecasts
-    and clothing suggestions, and to set the configuration parameters of the
-    station (sampling interval, buffer size, altitude, LED state).
+    \item \textbf{Web dashboard}: to view the forecasts and clothing
+    suggestions, and to set the station settings (how often the station
+    measures, buffer size, altitude, LED state).
 \end{itemize}
 
 \section{Draft of Design Choices and Methodologies}
@@ -82,12 +82,12 @@ We plan implement the following features:
 \begin{itemize}
     \item \textbf{MicroPython} (with \texttt{bmp280} library): Used to program the behavior of the microcontroller.
     \item \textbf{Python + Flask}: Used for the backend server.
-    \item \textbf{Client Application (web dashboard)}: served by the Flask
-    backend itself. The server renders Jinja2 templates styled with Tailwind
-    CSS, built with the \texttt{Preline} component library, and a small
+    \item \textbf{Web dashboard}: sent by the Flask server itself. The server
+    builds the pages from Jinja2 templates styled with Tailwind CSS, and
+    makes use of \texttt{Preline}, a set of ready-made page parts. A small
     JavaScript module updates the page. Tailwind and Preline are loaded from
-    a CDN, so the frontend needs no build step. The layout is responsive, so
-    the same dashboard can be used from a phone.
+    the internet (a CDN), so no extra setup is needed. The layout fits any
+    screen size, so the same dashboard works well on a phone.
 \end{itemize}
 \subsection{Protocols}
 \begin{itemize}
@@ -106,34 +106,35 @@ On the Server:
     \item \textbf{Clothing Hints}: Providing clothing suggestions based on established temperature thresholds.
 \end{itemize}
 \subsection{The Application}
-The web dashboard is served by the backend at \texttt{/} and shows the latest
+The web dashboard is sent by the server at \texttt{/} and shows the latest
 state of the station:
 
 \begin{itemize}
-    \item \textbf{Stat cards}: latest temperature (C), average temperature of
-    the latest 24 readings, and the latest sea-level pressure (hPa).
+    \item \textbf{Summary cards}: latest temperature (C), average temperature
+    of the latest 24 readings, and the latest sea-level pressure (hPa).
     \item \textbf{Forecast card}: the weather trend (improving, stable or
     worsening) with the measured pressure change between the two halves of
-    the time period used for the trend, and a clothing hint based on
+    the time period used for the trend, and clothing advice based on
     temperature limits.
     \item \textbf{Readings table}: the recent measurements (sequence number,
     temperature, pressure, time the data arrived). It shows only the latest
     5 rows first, and the user can show more rows when they click.
-    \item \textbf{Data age indicator}: a dot that stays green while the latest
+    \item \textbf{Data freshness dot}: a dot that stays green while the latest
     reading is less than 35 seconds old and turns orange when new data stops
     arriving.
 \end{itemize}
 
-The page is built from reusable Jinja2 templates
-(\texttt{templates/components/}), and the page template builds the page from
-these macros. Every summary value on the page is calculated once by the
-backend, in \texttt{usecases.forecast()}, and the same function provides the
-data for the JSON endpoint. So the page and the API cannot show different
-numbers. A small JavaScript module (\texttt{static/app.js}) updates the page
-by polling \texttt{GET /api/forecast}, at an interval the user can set (2, 5,
-10 or 30 seconds, picked with a Preline dropdown). Configuration changes are
-sent with \texttt{PUT /api/settings}, and the microcontroller applies the new
-values with the next ACK response. The first page load is rendered on the
+The page is built from small reusable Jinja2 template pieces
+(\texttt{templates/components/}), and the page template puts the page
+together from these pieces. Every summary value on the page is calculated
+once by the server, in \texttt{usecases.forecast()}, and the same function
+provides the data for the JSON API. So the page and the API cannot show
+different numbers. A small JavaScript module (\texttt{static/app.js}) updates
+the page by asking the server for new data again and again
+(\texttt{GET /api/forecast}), at an interval the user can set (2, 5, 10 or 30
+seconds, picked with a Preline dropdown). Configuration changes are sent with
+\texttt{PUT /api/settings}, and the microcontroller applies the new values
+with the next acknowledgment reply (ACK). The first page load is built on the
 server, so the dashboard stays readable with JavaScript turned off.
 \section{Evaluation Plan}
 \subsection{Evaluation Criteria}
