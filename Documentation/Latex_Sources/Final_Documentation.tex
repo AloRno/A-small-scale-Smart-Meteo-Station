@@ -40,10 +40,54 @@ Furthermore, the project implements the following additional functionalities:
 \item \textbf{Wireless Connectivity:}
 The Controller communicates wirelessly with a Flask backend Server over Wi-Fi using HTTP \texttt{POST} requests containing compact JSON payloads. Each JSON ACK response from the Server piggybacks updated runtime configuration parameters back to the Controller. The firmware is also resilient to server downtime: if a request times out or fails, the Controller catches the network exception, switches the LED back to \textbf{CONNECTED}, closes the socket, and automatically resumes transmission once the Server comes back online.
 
-\item \textbf{Mobile App / User Interface:}
-	\begin{itemize}
-	\item \textit{TODO: Describe the client application / dashboard used for real-time visualization of forecasts, clothing suggestions, historical readings, and remote configuration of Controller parameters.}
-	\end{itemize}
+\item \textbf{Client Application / User Interface:}
+The system is monitored through a simple and small web dashboard served by the
+Flask backend at \texttt{/}. The dashboard is built with server-rendered
+Jinja2 templates styled with Tailwind CSS and built with the \texttt{Preline}
+component library. Both are loaded from a CDN (\texttt{preline@4.2.0}, we use
+only one version), so no build step is needed.
+
+The interface keeps two layers separate:
+
+\begin{itemize}
+	\item \textbf{Server-side rendering (first page load):} the view module
+	(\texttt{ui.py}) contains routing logic only. It asks the storage layer for
+	the data and the domain logic for the calculations. The reusable UI pieces
+	(basic page layout, stat cards, readings table) are defined as Jinja2
+	macros in \texttt{templates/components/}, and the page template builds the
+	page from these macros. Every summary value shown on the page (latest
+	temperature, average of the latest N readings, pressure trend, clothing
+	hint) is calculated once, in \texttt{usecases.forecast()}, and the same
+	function provides the data for the JSON endpoint.
+	\item \textbf{Client-side live updates:} a small JavaScript module
+	(\texttt{static/app.js}) updates the page by polling
+	\texttt{GET /api/forecast} at an interval the user can set (2, 5, 10 or
+	30\,s, picked with a Preline dropdown component and handled fully on the
+	client). The JavaScript never requests the HTML page. It reads JSON only,
+	so the rendered page and the API cannot show different numbers.
+\end{itemize}
+
+The dashboard shows the following information:
+
+\begin{itemize}
+	\item \textbf{Latest temperature} ($^\circ\mathrm{C}$) of the latest reading;
+	\item \textbf{Average temperature of the latest N readings};
+	\item \textbf{Sea-level pressure} (hPa) of the latest reading;
+	\item \textbf{Weather trend}: a classification (improving, stable or
+	worsening) with the measured $\Delta P$ between the two halves of the
+	time period used for the trend;
+	\item \textbf{Clothing hint} based on temperature limits;
+	\item \textbf{Recent readings table} (sequence number, temperature,
+	pressure, time the data arrived) that shows only the latest 5 rows first;
+	the user can show more rows when they click;
+	\item \textbf{Data age indicator}: a dot that stays green while the latest
+	reading is less than 35 seconds old and turns orange when new data stops
+	arriving, so a stopped device or network is easy to see right away.
+\end{itemize}
+
+The first page load is rendered on the server, so the dashboard stays readable
+with JavaScript turned off. The polling layer then updates the cards and the
+table without reloading the page.
 \end{enumerate}
 
 \section{Architecture}
@@ -67,7 +111,7 @@ The Sensor Layer consists of a \textbf{BMP280} digital environmental sensor conn
 
 \subsection{Networking Layer}
 \subsubsection{Controller to Server Communication}
-Communication between the Controller and the Flask Server occurs over a 2.4\,GHz Wi-Fi connection using the HTTP protocol (\texttt{POST /readings}). During initialization, the Controller disables Wi-Fi power-saving mode on the onboard wireless chip to avoid packet drops, signals the connection attempt through the \textbf{WIFI} LED state, and transitions to \textbf{CONNECTED} once associated with the access point.
+Communication between the Controller and the Flask Server occurs over a 2.4\,GHz Wi-Fi connection using the HTTP protocol (\texttt{POST /api/readings}). During initialization, the Controller disables Wi-Fi power-saving mode on the onboard wireless chip to avoid packet drops, signals the connection attempt through the \textbf{WIFI} LED state, and transitions to \textbf{CONNECTED} once associated with the access point.
 
 Instead of running an HTTP server on the resource-constrained microcontroller, the system uses a \textbf{piggybacked acknowledgement (ACK)} mechanism: every telemetry \texttt{POST} request returns a JSON response carrying updated runtime configuration parameters and the target LED state.
 
@@ -87,7 +131,7 @@ To guarantee \textbf{resilience against server crashes or network outages}, each
 \noindent
 \begin{minipage}{\textwidth}
 \subsubsection*{1. Uplink Telemetry Packet (Controller $\rightarrow$ Server)}
-Once \texttt{buffer\_size} samples have been averaged and normalized, the Controller sends a JSON payload via \texttt{HTTP POST /readings}. The following is an example:
+Once \texttt{buffer\_size} samples have been averaged and normalized, the Controller sends a JSON payload via \texttt{HTTP POST /api/readings}. The following is an example:
 \begin{verbatim}
 {
   "device_id": "e6614103e74f2a2e",
@@ -109,7 +153,7 @@ The structure of the uplink telemetry packet is formally described the following
 \texttt{temperature} & \texttt{float} & $^\circ\mathrm{C}$ & Arithmetic mean of \texttt{buffer\_size} raw temperature samples. \\ \hline
 \texttt{pressure} & \texttt{float} & $\mathrm{hPa}$ & Arithmetic mean of \texttt{buffer\_size} pressure samples, converted from $\mathrm{Pa}$ to $\mathrm{hPa}$ and normalized to sea level. \\ \hline
 \end{tabular}
-\caption{Uplink telemetry JSON packet structure (\texttt{POST /readings}).}
+\caption{Uplink telemetry JSON packet structure (\texttt{POST /api/readings}).}
 \label{tab:uplink_json}
 \end{table}
 \end{minipage}
@@ -147,9 +191,61 @@ The structure of the downlink piggybacked ACK packet is formally described in th
 
 \vspace{1em}
 \subsubsection{Server to App Communication}
-\textit{Placeholder, here will be described how the communication between the application and the Flask Server works}
+The dashboard reads and writes the backend through a simple JSON API. The
+endpoints are:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|l|p{9cm}|}
+\hline
+\textbf{Method and Path} & \textbf{Purpose} & \textbf{Response} \\ \hline
+\texttt{GET /api/forecast} & Live dashboard feed & Last 24 readings plus the summary values: \texttt{weather}, \texttt{pressure\_delta\_hpa}, \texttt{temperature\_hint}, \texttt{temperature\_latest}, \texttt{temperature\_avg}. \\ \hline
+\texttt{GET /api/history?limit=N} & Historical fetch & Readings ordered from oldest to newest, up to 1000. \\ \hline
+\texttt{GET /api/settings} and \texttt{PUT /api/settings} & Read or update configuration & Current config. Allowed fields: \texttt{sample\_interval}, \texttt{buffer\_size}, \texttt{height\_asl}, \texttt{led\_state}. New values reach the Controller in the next ACK response. \\ \hline
+\texttt{GET /api/health} & Connectivity check & \texttt{"status": "ok"}. \\ \hline
+\texttt{GET /} & User interface & Server-rendered dashboard page. \\ \hline
+\end{tabular}
+\caption{Application-facing API surface.}
+\label{tab:app_api}
+\end{table}
+
+An example \texttt{GET /api/forecast} response:
+
+\begin{verbatim}
+{
+  "readings": [
+    {"seq": 42, "temperature": 21.35, "pressure": 1014.81,
+     "received_at": "2026-11-23T10:15:32.541+00:00", "device_id": "e6614103e74f2a2e"}
+  ],
+  "weather": "improving",
+  "pressure_delta_hpa": 0.24,
+  "temperature_hint": "a light jacket is enough",
+  "temperature_latest": 21.35,
+  "temperature_avg": 21.42
+}
+\end{verbatim}
+
+The dashboard is a client that only requests data. It reads the API with
+regular HTTP GET requests and sends configuration through
+\texttt{PUT /api/settings}. There is no connection that stays open, which
+keeps the client simple.
+
+% TODO: render Documentation/Diagrams/server_to_app.puml (proposed source in
+% planning/frontend-report-analysis.md, section 5d) and include the figure here,
+% showing the page load, the live poll loop and the settings update flow.
+
 \subsection{Data Management Layer}
-\textit{Placeholder for the description of data management made by the Flask Server}
+The backend stores data in an SQLite database kept on a Docker-managed volume,
+so readings stay in the database after container restarts. Two tables are
+used. The \texttt{readings} table holds one row per accepted telemetry packet
+(\texttt{seq}, \texttt{temperature}, \texttt{pressure},
+\texttt{received\_at}, and the board ID \texttt{device\_id}). The
+\texttt{config} table is a key/value store for the runtime parameters returned
+in every ACK response. All database access sits in one module
+(\texttt{repo.py}). The domain logic sees simple Python structures only, so
+validation, forecasting and the UI can be tested separately (the test suite
+runs against a temporary database file).
 
 \section{Methods \& Tools}
 Provide here a detailed description of the implementation of the system functionality, along with any libraries, tools, and methods used.

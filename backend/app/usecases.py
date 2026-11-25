@@ -6,6 +6,7 @@ PRESSURE_MIN = 800.0
 PRESSURE_MAX = 1100.0
 
 ALLOWED_SETTINGS = ("sample_interval", "buffer_size", "height_asl", "led_state")
+LED_STATES = ("OFF", "WIFI", "CONNECTED", "WORKING")
 
 
 def validate_reading(data):
@@ -22,6 +23,9 @@ def validate_reading(data):
             errors.append(f"temperature outside range ({TEMP_MIN} to {TEMP_MAX} C)")
         elif key == "pressure" and not PRESSURE_MIN < data[key] < PRESSURE_MAX:
             errors.append(f"pressure outside range ({PRESSURE_MIN} to {PRESSURE_MAX} hPa)")
+    device_id = data.get("device_id")
+    if device_id is not None and (not isinstance(device_id, str) or not 1 <= len(device_id) <= 64):
+        errors.append("device_id must be a string of 1 to 64 characters")
     return errors
 
 
@@ -34,6 +38,11 @@ def validate_settings(data):
     for key, value in data.items():
         if key not in ALLOWED_SETTINGS:
             errors.append(f"unknown setting: {key}")
+        elif key == "led_state":
+            if value not in LED_STATES:
+                errors.append(f"led_state must be one of {', '.join(LED_STATES)}")
+            else:
+                values[key] = value
         elif not isinstance(value, (int, float)) or isinstance(value, bool):
             errors.append(f"{key} must be a number")
         elif value < 0:

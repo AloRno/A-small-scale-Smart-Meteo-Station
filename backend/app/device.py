@@ -7,7 +7,7 @@ from . import repo, usecases
 bp = Blueprint("device", __name__)
 
 
-@bp.post("/api/reading")
+@bp.post("/api/readings")
 def post_reading():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -21,6 +21,7 @@ def post_reading():
         seq=int(data["seq"]),
         temperature=float(data["temperature"]),
         pressure=float(data["pressure"]),
+        device_id=data.get("device_id"),
     )
 
     # ACK carries the current config and LED state (the piggyback channel)
@@ -31,5 +32,5 @@ def post_reading():
         sample_interval=config["sample_interval"],
         buffer_size=int(config["buffer_size"]),
         height_asl=config["height_asl"],
-        led=int(config["led_state"]),
+        led=config["led_state"],
     )
