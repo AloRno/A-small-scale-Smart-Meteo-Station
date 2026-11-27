@@ -8,6 +8,14 @@ import settings
 import ubinascii
 from statusLed import StatusLed
 
+'''
+PIN Connections:
+- VCC on `i5`
+- GND on `b3`
+- SCL on `b2`
+- SDA on `b1`
+'''
+
 # Sensor Initialization
 bus = I2C(0, sda=Pin(0), scl=Pin(1))
 bmp = BMP280(bus)
