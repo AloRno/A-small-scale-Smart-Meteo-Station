@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+import math
 from statistics import mean
 from . import repo
 
@@ -19,6 +20,46 @@ class Trend(Enum):
     RISING = 3
     UNKNOWN = 4
 
+PRESSURE_LOOKUP_TABLE = {
+        Trend.FALLING: {
+            1: "Settled Fine",
+            2: "Fine Weather",
+            3: "Fine, Becoming Less Settled",
+            4: "Fairly Fine, Showery Later",
+            5: "Showery, Becoming More Unsettled",
+            6: "Unsettled, Rain Later",
+            7: "Rain at Times, Worse Later",
+            8: "Rain at Times, Becoming Very Unsettled",
+            9: "Very Unsettled, Rain",
+        },
+        Trend.STEADY: {
+            10: "Settled Fine",
+            11: "Fine Weather",
+            12: "Fine, Possibly Showers",
+            13: "Fairly Fine, Showers Likely",
+            14: "Showery, Bright Intervals",
+            15: "Changeable, Some Rain",
+            16: "Unsettled, Rain at Times",
+            17: "Rain at Frequent Intervals",
+            18: "Very Unsettled, Rain",
+            19: "Stormy, Much Rain",
+        },
+        Trend.RISING: {
+            20: "Settled Fine",
+            21: "Fine Weather",
+            22: "Becoming Fine",
+            23: "Fairly Fine, Improving",
+            24: "Fairly Fine, Possibly Showers Early",
+            25: "Showery Early, Improving",
+            26: "Changeable, Mending",
+            27: "Rather Unsettled, Clearing Later",
+            28: "Unsettled, Probably Improving",
+            29: "Unsettled, Short Fine Intervals",
+            30: "Very Unsettled, Finer at Times",
+            31: "Stormy, Possibly Improving",
+            32: "Stormy, Much Rain",
+        },
+    }
 
 def validate_reading(data):
     """Returns a list of error strings; empty list means the packet is valid."""
@@ -72,19 +113,18 @@ def forecast(readings):
     # Use last 24 readings for dashboard
     window = readings[-24:]
 
-    # Calculate trend based on last 3 hours
+    # Calculate pressure trend based on last 3 hours
     trend, pressure_change = _calculate_zambretti_trend(repo.recent_readings_since(hours=3))
 
-    # Weather trend based on pressure trend
-    if trend == Trend.FALLING:
-        weather = "worsening"
-    elif trend == Trend.RISING:
-        weather = "improving"
-    elif trend == Trend.STEADY:
-        weather = "stable"
+    # calculate zambretti index (without wind direction) if pressure trend is known and set weather accordingly
+    if trend == Trend.UNKNOWN:
+        weather = "Unable to predict weather"
     else:
-        weather = "trend unknown"
+        latest_pressure = readings[-1]["pressure"]
+        zambretti_index = _calculate_zambretti_index(trend, latest_pressure)
 
+        weather = PRESSURE_LOOKUP_TABLE[trend].get(zambretti_index, "Could not forecast the weather from available data")
+    
     # Temperature data for dashboard
     latest_temperature = (
         window[-1]["temperature"] if window else None
@@ -204,3 +244,18 @@ def _parse_timestamp(value):
         timestamp = timestamp.replace(tzinfo=timezone.utc)
 
     return timestamp
+
+def _calculate_zambretti_index(trend, latest_pressure):
+    """
+    Calculate the Zambretti index without wind direction.
+    Pressure must be in hPa and normalized to sea level.
+    """
+
+    if trend == Trend.FALLING:
+        return math.floor(127 - 0.12 * latest_pressure)
+    elif trend == Trend.STEADY:
+        return math.floor(144 - 0.13 * latest_pressure)
+    elif trend == Trend.RISING:
+        return math.floor(185 - 0.16 * latest_pressure)
+    else:
+        return None
