@@ -248,6 +248,25 @@ validation, forecasting and the UI can be tested separately (the test suite
 runs against a temporary database file).
 
 \section{Methods \& Tools}
+\subsection{Methods \& Tools - Sensor Layer}
+The edge sensing and local processing pipeline in \texttt{firmware/} is implemented in \textbf{MicroPython} and relies on the following hardware components, libraries, and implementation methods:
+\begin{itemize}
+	\item \textbf{Hardware Platform \& I2C Interface:} The edge node is built on a \textbf{Raspberry Pi Pico W} wired to the \textbf{BMP280} digital sensor over the hardware \texttt{I2C0} peripheral (\texttt{SDA} on \texttt{GP0}, \texttt{SCL} on \texttt{GP1}, powered at $3.3\,\mathrm{V}$) using MicroPython's built-in \texttt{machine.I2C} and \texttt{machine.Pin} modules.
+	\item \textbf{Development \& Deployment Toolchain:} Firmware development and interactive debugging were carried out in \textbf{VS Code} via the \textbf{MicroPico (\texttt{pico-w-go})} extension, paired with \textbf{\texttt{mpremote}} automation targets in the root \texttt{Makefile} (\texttt{make flash}, \texttt{make deploy}, \texttt{make run}) to flash MicroPython and synchronize firmware scripts along with the configuration file. 
+	\item \textbf{Zero-Dependency Configuration \& Edge Processing (\texttt{settings.py}, \texttt{main.py}):} \texttt{settings.py} implements a lightweight custom parser (\texttt{\_load()}) with safe fallback defaults so that both the Pico W and the Docker backend share the exact same root \texttt{.env} file. In \texttt{main.py}, noise reduction uses \texttt{computeAverages()} followed by \texttt{buffer.clear()} to keep the memory usage as limited as possible.
+	\item \textbf{LED State Machine (\texttt{statusLed.py}):} \texttt{StatusLed} implements a four-state machine (\textbf{OFF}, \textbf{WIFI}, \textbf{CONNECTED}, \textbf{WORKING}). To handle the blinking states without pausing the main program with \texttt{time.sleep()}, it uses MicroPython's built-in \texttt{machine.Timer}, allowing the LED to blink automatically in the background while the Pico W continues reading the sensor and sending packets.
+\end{itemize}
+
+\subsection{Methods \& Tools - Networking Layer}
+Communication across the three tiers (Controller, Backend Server, and Web Client) is implemented with standard HTTP tools and libraries:
+\begin{itemize}
+	\item \textbf{Controller Wi-Fi \& HTTP Client (\texttt{firmware/main.py}):} Wi-Fi connectivity is managed via MicroPython's \texttt{network.WLAN} module in station mode (\texttt{STA\_IF}, setting \texttt{pm=0xa11140} to disable power saving), while \texttt{machine.unique\_id()} formatted with \texttt{ubinascii.hexlify()} derives the board's hardware \texttt{device\_id}. Telemetry packets are sent using MicroPython's \texttt{requests} (\texttt{urequests}) library with a $5\,\mathrm{s}$ socket timeout inside a \texttt{try / except OSError / finally} block, always calling \texttt{response.close()} to release sockets and prevent memory leaks.
+	\item \textbf{Flask REST API \& Blueprints (\texttt{backend/app/}):} The server is written in \textbf{Python~3.12} using \textbf{Flask}, organized around an application factory (\texttt{create\_app()}) and three modular Flask \texttt{Blueprint} modules that keep responsibilities separate: \texttt{device.py} (Controller ingestion and piggybacked JSON ACK generation), \texttt{api.py} (JSON REST endpoints for forecast, history, health, and settings), and \texttt{ui.py} (server-side HTML entry point).
+	\item \textbf{Browser Client \& Frontend Stack (\texttt{static/app.js}, \texttt{templates/}):} Rather than keeping persistent connections open, a vanilla JavaScript module uses the browser's asynchronous \texttt{fetch()} API with \texttt{setInterval()} to poll \texttt{GET /api/forecast} and submit settings updates via \texttt{PUT /api/settings}. Pages are built from reusable \textbf{Jinja2} macros styled with \textbf{Tailwind CSS} and \textbf{Preline UI} loaded via CDN, avoiding any frontend build toolchain.
+	\item \textbf{WSGI Server \& Containerization (\texttt{Dockerfile}, \texttt{docker-compose.yml}):} Rather than using Flask's single-threaded development server, the backend runs in a \textbf{Docker} container (based on \texttt{python:3.12-slim}) behind \textbf{Gunicorn} with $8$ concurrent threads (\texttt{--threads 8}). Dependencies are locked and installed via \textbf{\texttt{uv}}, while \textbf{Docker Compose} maps container port \texttt{5000} to host port \texttt{5001}.
+\end{itemize}
+
+\subsection{Methods \& Tools - Data Management Layer}
 Provide here a detailed description of the implementation of the system functionality, along with any libraries, tools, and methods used.
 
 \section{Evaluation}
