@@ -4,9 +4,7 @@ from datetime import datetime, timezone
 
 DB_PATH = os.environ.get("METEO_DB_PATH", "/data/meteo.db")
 
-# Retention cap so the append-only log can't grow forever (~5 s/reading with
-# the firmware's default sample_interval x buffer_size). Overridable for tests
-# via METEO_MAX_READINGS.
+# Storage retention cap; tests override via METEO_MAX_READINGS.
 MAX_READINGS = int(os.environ.get("METEO_MAX_READINGS", "100000"))
 
 DEFAULT_CONFIG = {

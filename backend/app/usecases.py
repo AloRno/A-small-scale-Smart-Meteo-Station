@@ -5,7 +5,7 @@ TEMP_MAX = 80
 PRESSURE_MIN = 800.0
 PRESSURE_MAX = 1100.0
 
-# The firmware's sequence number is a single byte ((seq + 1) % 256)
+# seq wraps at 256 (single byte), so the max valid value is 255.
 SEQ_MAX = 255
 
 ALLOWED_SETTINGS = ("sample_interval", "buffer_size", "height_asl", "led_state")

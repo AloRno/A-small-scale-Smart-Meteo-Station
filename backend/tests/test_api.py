@@ -145,9 +145,12 @@ def test_forecast_improving_trend(client):
 
 
 def test_retention_cap(client):
-    """Rows beyond METEO_MAX_READINGS are pruned on insert."""
+    """Rows beyond METEO_MAX_READINGS are pruned on insert, newest kept."""
     for i in range(60):
         client.post(
             "/api/readings", json={"seq": i, "temperature": 20.0, "pressure": 1010.0}
         )
     assert len(repo.recent_readings(1000)) == int(os.environ["METEO_MAX_READINGS"])
+    kept = repo.recent_readings(1000)
+    assert kept[-1]["seq"] == 59  # the newest row survived the prune
+    assert kept[0]["seq"] == 60 - int(os.environ["METEO_MAX_READINGS"])  # oldest kept
