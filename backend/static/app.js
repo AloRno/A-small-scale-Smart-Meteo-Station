@@ -78,16 +78,16 @@ function renderFreshness(latestReceivedAt) {
   const dot = document.getElementById("fresh-dot");
   const label = document.getElementById("fresh-label");
   if (!latestReceivedAt) {
-    dot.className = "w-2.5 h-2.5 rounded-full bg-slate-300";
+    dot.className = "fresh-dot w-2.5 h-2.5 rounded-full bg-slate-300";
     label.textContent = "waiting for data";
     return;
   }
   const ageS = (Date.now() - Date.parse(latestReceivedAt)) / 1000;
   if (ageS <= STALE_AFTER_S) {
-    dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500";
+    dot.className = "fresh-dot w-2.5 h-2.5 rounded-full bg-emerald-500";
     label.textContent = "live";
   } else {
-    dot.className = "w-2.5 h-2.5 rounded-full bg-amber-500";
+    dot.className = "fresh-dot w-2.5 h-2.5 rounded-full bg-amber-500";
     label.textContent = `stale (${Math.round(ageS / 60)} min)`;
   }
 }
