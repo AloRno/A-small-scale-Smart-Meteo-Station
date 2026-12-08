@@ -93,12 +93,14 @@ credentials must be defined in .env
 '''
 def attemptConnection():
     led.set("WIFI")
-    if not wlan.isconnected():
+    # Re-issue connect every ~10 s until associated.
+    while not wlan.isconnected():
         wlan.connect(settings.WIFI_SSID, settings.WIFI_PASS)
-        while not wlan.isconnected():
-            # print("Waiting for Wi-Fi...")
+        for _ in range(10):
+            if wlan.isconnected():
+                break
             time.sleep(1)
-        led.set("CONNECTED")
+    led.set("CONNECTED")
 
 # The main
 # Wait 2s on boot so MicroPico vREPL can connect without interrupting CYW43 SPI init
