@@ -178,5 +178,36 @@ document.getElementById("apply-settings").addEventListener("click", async () => 
   }
 });
 
+// location card: browser asks for permission on button click
+let map = null, marker = null;
+
+function showMap(lat, lon) {
+  if (!map) {
+    map = L.map("map").setView([lat, lon], 15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap",
+    }).addTo(map);
+  }
+  if (marker) marker.remove();
+  marker = L.marker([lat, lon]).addTo(map);
+  document.getElementById("map-status").textContent =
+    `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+}
+
+function showDenied() {
+  document.getElementById("map-status").textContent =
+    "location not shared (on phones it needs HTTPS)";
+}
+
+document.getElementById("locate-btn").addEventListener("click", () => {
+  if (!navigator.geolocation) return showDenied();
+  navigator.geolocation.getCurrentPosition(
+    (pos) => showMap(pos.coords.latitude, pos.coords.longitude),
+    showDenied,
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
 poll();
 restartPolling();

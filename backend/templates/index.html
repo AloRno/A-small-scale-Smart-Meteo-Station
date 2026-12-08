@@ -2,6 +2,7 @@
 {% from "components/cards.html" import stat_card, freshness, hint_card %}
 {% from "components/readings_table.html" import readings_table %}
 {% from "components/settings_card.html" import settings_card %}
+{% from "components/location_card.html" import location_card %}
 
 {% block content %}
 <div class="flex items-center justify-between mb-6 gap-4">
@@ -39,8 +40,13 @@
   {{ hint_card("Forecast and clothing", forecast.temperature_hint, forecast.weather if forecast.weather != "not enough data" else none) }}
 </div>
 
-<div class="mb-4">
-  {{ settings_card(settings.sample_interval, settings.height_asl) }}
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+  <div>
+    {{ settings_card(settings.sample_interval, settings.height_asl) }}
+  </div>
+  <div>
+    {{ location_card() }}
+  </div>
 </div>
 
 {{ readings_table(readings) }}
