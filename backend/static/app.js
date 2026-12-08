@@ -96,12 +96,16 @@ function render(data) {
   setCard("latest", 1, " °C", data.temperature_latest);
   setCard("avg", 2, " °C", data.temperature_avg);
   setCard("pressure", 2, " hPa", data.readings.length ? data.readings.at(-1).pressure : null);
-  document.getElementById("hint-text").textContent = data.temperature_hint;
+  document.getElementById("hint-text").textContent = data.weather || "no forecast yet";
   const badge = document.getElementById("hint-weather");
-  if (data.weather && data.weather !== "not enough data") {
-    badge.textContent = `trend: ${data.weather} (${data.pressure_delta_hpa.toFixed(2)} hPa)`;
+  const delta = data.pressure_delta_hpa;
+  if (delta === null || delta === undefined) {
+    badge.classList.add("hidden");
+  } else {
+    badge.textContent = `ΔP (3 h): ${delta.toFixed(2)} hPa`;
     badge.classList.remove("hidden");
   }
+  document.getElementById("hint-clothing").textContent = data.temperature_hint;
   renderReadings(data.readings);
   renderFreshness(data.readings.length ? data.readings.at(-1).received_at : null);
   renderDevice(data.readings);

@@ -37,7 +37,9 @@
 </div>
 
 <div class="mb-4">
-  {{ hint_card("Forecast and clothing", forecast.temperature_hint, forecast.weather if forecast.weather != "not enough data" else none) }}
+  {{ hint_card("Forecast", forecast.weather,
+               ("ΔP (3 h): " ~ "%.2f"|format(forecast.pressure_delta_hpa) ~ " hPa") if forecast.pressure_delta_hpa is not none else none,
+               forecast.temperature_hint) }}
 </div>
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">

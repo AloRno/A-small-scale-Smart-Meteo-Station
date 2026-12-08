@@ -16,12 +16,13 @@
 </div>
 {% endmacro %}
 
-{% macro hint_card(label, text, weather) %}
+{% macro hint_card(label, text, badge_text, hint) %}
 <div class="bg-white rounded-2xl shadow-sm p-5">
   <p class="text-sm text-slate-500">{{ label }}</p>
   <p id="hint-text" class="text-lg text-slate-900 mt-1">{{ text }}</p>
-  <p id="hint-weather" class="{{ '' if weather else 'hidden' }} mt-2 text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 inline-block">
-    {{- ('trend: ' ~ weather) if weather -}}
+  <p id="hint-weather" class="{{ '' if badge_text else 'hidden' }} mt-2 text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 inline-block">
+    {{- badge_text or '' -}}
   </p>
+  <p id="hint-clothing" class="text-sm text-slate-500 mt-2">{{ hint }}</p>
 </div>
 {% endmacro %}
