@@ -2,12 +2,17 @@
 // The page renders initial values server-side; everything after that comes
 // from this JSON only. Card/row markup mirrors components/*.html — keep in sync.
 
-const POLL_MS = 5000;
 const STALE_AFTER_S = 35;
 
 function setCard(id, digits, unit, value) {
-  document.getElementById(`${id}-value`).textContent =
-    value === null || value === undefined ? "--" : value.toFixed(digits);
+  const el = document.getElementById(`${id}-value`);
+  const next = value === null || value === undefined ? "--" : value.toFixed(digits);
+  if (el.textContent !== next) {
+    el.textContent = next;
+    el.classList.remove("value-pulse");
+    void el.offsetWidth;
+    el.classList.add("value-pulse");
+  }
   document.getElementById(`${id}-unit`).textContent = unit;
 }
 
@@ -21,16 +26,48 @@ function rowHtml(r) {
   </tr>`;
 }
 
+// keyed render: one <tr> per seq; new rows animate in, removed rows out
 function renderReadings(allRows) {
   lastRows = allRows;
   const body = document.getElementById("readings-rows");
   const visible = expanded ? allRows : allRows.slice(-COLLAPSED_ROWS);
-  if (!visible.length) {
-    body.innerHTML =
-      '<tr><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>';
-  } else {
-    body.innerHTML = visible.map(rowHtml).join("");
+  const wanted = new Set(visible.map((r) => String(r.seq)));
+
+  for (const tr of [...body.querySelectorAll("tr[data-seq]")]) {
+    if (!wanted.has(tr.dataset.seq)) {
+      tr.classList.add("row-out");
+      tr.addEventListener("animationend", () => tr.remove(), { once: true });
+    }
   }
+
+  if (!visible.length) {
+    if (!body.querySelector("#empty-row")) {
+      body.innerHTML =
+        '<tr id="empty-row"><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>';
+    }
+  } else {
+    const empty = body.querySelector("#empty-row");
+    if (empty) empty.remove();
+    for (const r of visible) {
+      const key = String(r.seq);
+      let tr = body.querySelector(`tr[data-seq="${CSS.escape(key)}"]`);
+      if (tr) {
+        const cells = tr.children;
+        cells[0].textContent = r.seq;
+        cells[1].textContent = `${r.temperature.toFixed(1)} °C`;
+        cells[2].textContent = `${r.pressure.toFixed(2)} hPa`;
+        cells[3].textContent = `${r.received_at.slice(0, 19).replace("T", " ")} UTC`;
+      } else {
+        const tpl = document.createElement("template");
+        tpl.innerHTML = rowHtml(r).trim();
+        tr = tpl.content.firstElementChild;
+        tr.dataset.seq = key;
+        tr.classList.add("row-in");
+        body.appendChild(tr);
+      }
+    }
+  }
+
   const btn = document.getElementById("toggle-rows");
   if (btn && allRows.length > COLLAPSED_ROWS) {
     btn.textContent = expanded ? "Show last 5" : "Show all";
