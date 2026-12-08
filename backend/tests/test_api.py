@@ -43,8 +43,8 @@ def test_dashboard_page_renders(client):
     assert "21.5" in html          # SSR first paint shows the real value
     assert 'id="fresh-dot"' in html
     assert "waiting for data" in html   # JS switches the pill to live on first poll
-    assert 'class="hs-dropdown' in html  # Preline component used for poll interval
-    assert 'data-poll="5000"' in html
+    assert 'id="poll-select"' in html  # native select for the poll interval
+    assert 'value="5000"' in html
     assert "app.js" in html
 
 

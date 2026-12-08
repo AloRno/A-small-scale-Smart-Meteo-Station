@@ -134,14 +134,10 @@ document.addEventListener("click", (ev) => {
   }
 });
 
-// Preline dropdown drives the refresh interval (client-side only)
-document.querySelectorAll("[data-poll]").forEach((a) => {
-  a.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    POLL_MS = parseInt(a.dataset.poll, 10);
-    document.getElementById("poll-label").textContent = `every ${POLL_MS / 1000} s`;
-    restartPolling();
-  });
+// refresh interval (client-side only)
+document.getElementById("poll-select").addEventListener("change", (ev) => {
+  POLL_MS = parseInt(ev.target.value, 10);
+  restartPolling();
 });
 
 poll();
