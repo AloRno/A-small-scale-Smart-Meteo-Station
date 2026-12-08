@@ -48,6 +48,7 @@ def test_dashboard_page_renders(client):
     assert 'id="set-sample-interval"' in html  # settings card with server values
     assert 'id="set-height-asl"' in html
     assert 'id="apply-settings"' in html
+    assert 'id="device-id"' in html
     assert "app.js" in html
 
 

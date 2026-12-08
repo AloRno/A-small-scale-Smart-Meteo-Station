@@ -104,6 +104,14 @@ function render(data) {
   }
   renderReadings(data.readings);
   renderFreshness(data.readings.length ? data.readings.at(-1).received_at : null);
+  renderDevice(data.readings);
+}
+
+function renderDevice(rows) {
+  const el = document.getElementById("device-id");
+  if (!el) return;
+  const id = rows.length ? rows.at(-1).device_id : null;
+  el.textContent = id ? `device ${id.slice(0, 8)}…` : "device --";
 }
 
 async function poll() {

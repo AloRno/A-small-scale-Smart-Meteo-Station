@@ -7,7 +7,13 @@
 <div class="flex items-center justify-between mb-6 gap-4">
   <div>
     <h1 class="text-2xl font-semibold text-slate-900">Smart Meteo Station</h1>
-    <p class="text-sm text-slate-500">Raspberry Pi Pico W + BMP280</p>
+    <p class="text-sm text-slate-500">Raspberry Pi Pico W + BMP280 ·
+      <span id="device-id">device
+        {%- if readings and readings[-1]["device_id"] %} {{ readings[-1]["device_id"][:8] }}…
+        {%- else %} --
+        {%- endif %}
+      </span>
+    </p>
   </div>
   <div class="flex items-center gap-4 shrink-0">
     {{ freshness(readings and "bg-emerald-500" or "bg-slate-300", "waiting for data") }}
