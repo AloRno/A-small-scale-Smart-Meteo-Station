@@ -5,6 +5,9 @@ TEMP_MAX = 80
 PRESSURE_MIN = 800.0
 PRESSURE_MAX = 1100.0
 
+# seq wraps at 256 (single byte), so the max valid value is 255.
+SEQ_MAX = 255
+
 ALLOWED_SETTINGS = ("sample_interval", "buffer_size", "height_asl", "led_state")
 LED_STATES = ("OFF", "WIFI", "CONNECTED", "WORKING")
 
@@ -17,8 +20,8 @@ def validate_reading(data):
             errors.append(f"missing field: {key}")
         elif not isinstance(data[key], (int, float)) or isinstance(data[key], bool):
             errors.append(f"{key} must be a number")
-        elif key == "seq" and data[key] < 0:
-            errors.append("seq must be 0 or greater")
+        elif key == "seq" and not 0 <= data[key] <= SEQ_MAX:
+            errors.append(f"seq must be between 0 and {SEQ_MAX}")
         elif key == "temperature" and not TEMP_MIN < data[key] < TEMP_MAX:
             errors.append(f"temperature outside range ({TEMP_MIN} to {TEMP_MAX} C)")
         elif key == "pressure" and not PRESSURE_MIN < data[key] < PRESSURE_MAX:
@@ -45,6 +48,10 @@ def validate_settings(data):
                 values[key] = value
         elif not isinstance(value, (int, float)) or isinstance(value, bool):
             errors.append(f"{key} must be a number")
+        elif key == "sample_interval" and value <= 0:
+            errors.append("sample_interval must be greater than 0")
+        elif key == "buffer_size" and value < 1:
+            errors.append("buffer_size must be 1 or greater")
         elif value < 0:
             errors.append(f"{key} must be 0 or greater")
         else:

@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 
 DB_PATH = os.environ.get("METEO_DB_PATH", "/data/meteo.db")
 
+# Storage retention cap; tests override via METEO_MAX_READINGS.
+MAX_READINGS = int(os.environ.get("METEO_MAX_READINGS", "100000"))
+
 DEFAULT_CONFIG = {
     "sample_interval": "0.5",
     "buffer_size": "10",
@@ -60,6 +63,11 @@ def insert_reading(seq, temperature, pressure, device_id=None):
         "INSERT INTO readings (seq, temperature, pressure, received_at, device_id) "
         "VALUES (?, ?, ?, ?, ?)",
         (seq, temperature, pressure, now, device_id),
+    )
+    db.execute(
+        "DELETE FROM readings WHERE id NOT IN "
+        "(SELECT id FROM readings ORDER BY id DESC LIMIT ?)",
+        (MAX_READINGS,),
     )
     db.commit()
     db.close()

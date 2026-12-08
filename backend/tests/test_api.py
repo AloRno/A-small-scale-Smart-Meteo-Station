@@ -4,9 +4,11 @@ import tempfile
 os.environ["METEO_DB_PATH"] = os.path.join(
     tempfile.mkdtemp(prefix=",meteo-test-"), "test.db"
 )
+os.environ["METEO_MAX_READINGS"] = "50"  # small cap so the retention test is cheap
 
 import pytest  # noqa: E402
 from app import create_app  # noqa: E402
+from app import repo  # noqa: E402
 
 
 @pytest.fixture()
@@ -84,6 +86,20 @@ def test_post_reading_rejects_bad_packet(client):
     assert any("device_id" in e for e in res.json["errors"])
 
 
+def test_post_reading_rejects_out_of_range_seq(client):
+    """The firmware's sequence number is one byte: only [0, 255] is valid."""
+    res = client.post(
+        "/api/readings", json={"seq": 255, "temperature": 20.0, "pressure": 1010.0}
+    )
+    assert res.status_code == 200
+
+    res = client.post(
+        "/api/readings", json={"seq": 256, "temperature": 20.0, "pressure": 1010.0}
+    )
+    assert res.status_code == 400
+    assert any("seq" in e for e in res.json["errors"])
+
+
 def test_put_settings_reflected_in_ack(client):
     res = client.put("/api/settings", json={"height_asl": 90, "led_state": "CONNECTED"})
     assert res.status_code == 200
@@ -106,6 +122,14 @@ def test_put_settings_rejects_bad_values(client):
     assert res.status_code == 400
     assert any("led_state" in e for e in res.json["errors"])
 
+    res = client.put("/api/settings", json={"sample_interval": 0})
+    assert res.status_code == 400
+    assert any("sample_interval" in e for e in res.json["errors"])
+
+    res = client.put("/api/settings", json={"buffer_size": 0})
+    assert res.status_code == 400
+    assert any("buffer_size" in e for e in res.json["errors"])
+
 
 def test_forecast_improving_trend(client):
     # rising sequence
@@ -118,3 +142,15 @@ def test_forecast_improving_trend(client):
     assert res.status_code == 200
     assert res.json["weather"] == "improving"
     assert "light jacket" in res.json["temperature_hint"]
+
+
+def test_retention_cap(client):
+    """Rows beyond METEO_MAX_READINGS are pruned on insert, newest kept."""
+    for i in range(60):
+        client.post(
+            "/api/readings", json={"seq": i, "temperature": 20.0, "pressure": 1010.0}
+        )
+    assert len(repo.recent_readings(1000)) == int(os.environ["METEO_MAX_READINGS"])
+    kept = repo.recent_readings(1000)
+    assert kept[-1]["seq"] == 59  # the newest row survived the prune
+    assert kept[0]["seq"] == 60 - int(os.environ["METEO_MAX_READINGS"])  # oldest kept
