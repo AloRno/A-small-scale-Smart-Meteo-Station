@@ -45,6 +45,9 @@ def test_dashboard_page_renders(client):
     assert "waiting for data" in html   # JS switches the pill to live on first poll
     assert 'id="poll-select"' in html  # native select for the poll interval
     assert 'value="5000"' in html
+    assert 'id="set-sample-interval"' in html  # settings card with server values
+    assert 'id="set-height-asl"' in html
+    assert 'id="apply-settings"' in html
     assert "app.js" in html
 
 

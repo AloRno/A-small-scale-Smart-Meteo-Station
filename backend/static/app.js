@@ -140,5 +140,35 @@ document.getElementById("poll-select").addEventListener("change", (ev) => {
   restartPolling();
 });
 
+// station settings: PUT rides to the board on the next ACK
+document.getElementById("apply-settings").addEventListener("click", async () => {
+  const btn = document.getElementById("apply-settings");
+  const status = document.getElementById("settings-status");
+  btn.disabled = true;
+  status.textContent = "sending...";
+  try {
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sample_interval: parseFloat(document.getElementById("set-sample-interval").value),
+        height_asl: parseFloat(document.getElementById("set-height-asl").value),
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok) {
+      status.textContent = "rejected: " + (body.errors || []).join(", ");
+    } else {
+      const cfg = body.settings;
+      const eta = Math.ceil((cfg.buffer_size || 10) * (cfg.sample_interval || 5));
+      status.textContent = `sent, applies with the next reading (max ${eta} s)`;
+    }
+  } catch (e) {
+    status.textContent = "network error";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 poll();
 restartPolling();
