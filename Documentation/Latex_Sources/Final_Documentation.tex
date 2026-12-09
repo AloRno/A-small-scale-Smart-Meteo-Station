@@ -277,7 +277,34 @@ Communication across the three tiers (Controller, Backend Server, and Web Client
 \end{itemize}
 
 \subsection{Methods \& Tools - Data Management Layer}
-Provide here a detailed description of the implementation of the system functionality, along with any libraries, tools, and methods used.
+The Data Management Layer is composed of an \textbf{SQLite database} and two server-side Python modules:
+\begin{itemize}
+	\item \textbf{\texttt{repo.py}:} interacts directly with the database to read and write data.
+	\item \textbf{\texttt{usecases.py}:} implements the application's business logic.
+\end{itemize}
+
+The application stores sensor readings in an SQLite database persisted via a Docker volume, and \texttt{repo.py} is the only module allowed to access it. The database consists of two tables:
+\begin{itemize}
+	\item \textbf{\texttt{readings}:} Holds the telemetry history received from the Controller. Every time the sensor node sends a valid packet, a new row is inserted containing the packet's sequence number (\texttt{seq}), the measured temperature and sea-level pressure, the board's \texttt{device\_id}, and the server arrival timestamp (\texttt{received\_at}).
+
+	To avoid disk saturation on the host machine, after every insertion the server checks whether more than $100{,}000$ rows are stored; if so, the oldest entries are deleted. This cap reflects the storage limits of our test infrastructure (a laptop), whereas a larger production deployment could retain longer histories for richer statistical analyses.
+
+	The module exposes two read functions: one fetches the most recent $N$ entries, while the other fetches all entries received within the last three hours to feed short-term weather forecasting.
+	\item \textbf{\texttt{config}:} Stores the four runtime parameters of the station (\texttt{sample\_interval}, \texttt{buffer\_size}, \texttt{height\_asl}, and \texttt{led\_state}). When a parameter is updated from the dashboard, the server updates this table; as soon as the next packet arrives from the Pico~W, the server reads the table and piggybacks the new values inside the HTTP ACK.
+\end{itemize}
+
+The business logic is contained in \texttt{usecases.py}. This module receives plain Python lists and dictionaries and returns computation results, keeping it completely separate from \texttt{repo.py}. This \textbf{separation of concerns} also allowed us to run automated unit and integration tests via \texttt{pytest} (against a temporary SQLite file) without running a live production server. The module performs three main operations:
+\begin{itemize}
+	\item \textbf{Data Validation:} Checks that incoming values are physically plausible (temperature between $-60$ and $+80\,^\circ\mathrm{C}$, pressure between $800$ and $1100\,\mathrm{hPa}$, and sequence number \texttt{seq} between $0$ and $255$). If a packet arrives corrupted or out of range, the server replies with \texttt{HTTP 400} and does not store the reading in the database.
+	\item \textbf{Zambretti's Algorithm:} Implements a barometric Zambretti forecast over the readings collected in the last three hours (requiring at least six readings). It computes the pressure difference ($\Delta P$) between the average of the first three readings and the average of the last three readings in that window to classify the pressure trend:
+	\begin{itemize}
+		\item If $\Delta P > +1.6\,\mathrm{hPa}$, pressure is rising (weather improving);
+		\item If $\Delta P < -1.6\,\mathrm{hPa}$, pressure is falling (weather worsening);
+		\item If $\Delta P$ stays between $-1.6$ and $+1.6\,\mathrm{hPa}$, pressure is steady.
+	\end{itemize}
+	The algorithm then combines this trend with the latest sea-level pressure to deterministically pick a short weather summary from a lookup table (no machine learning is involved).
+	\item \textbf{Temperature Aggregation \& Clothing Hints:} Computes the average temperature over the latest $24$ readings and provides practical clothing suggestions based on the latest measured temperature.
+\end{itemize}
 
 \section{Evaluation}
 As stated in the Project Design Document, the system performance is evaluated using three main criteria:
