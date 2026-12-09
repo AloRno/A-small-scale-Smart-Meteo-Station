@@ -73,7 +73,7 @@ The dashboard shows the following information:
 	\item \textbf{Latest temperature} ($^\circ\mathrm{C}$) of the latest reading;
 	\item \textbf{Average temperature of the latest N readings};
 	\item \textbf{Sea-level pressure} (hPa) of the latest reading;
-	\item \textbf{Weather trend}: a modified zambretti weather forecast which predicts the weather based on barometric pressure, but does not correct for wind direction. Based on the work of thestfndev (https://github.com/thestfndev/zambretti-py);
+	\item \textbf{Weather trend}: a modified Zambretti weather forecast that predicts the weather based on barometric pressure without correcting for wind direction, based on the work of \texttt{thestfndev} (\texttt{https://github.com/thestfndev/zambretti-py});
 	\item \textbf{Clothing hint} based on temperature limits;
 	\item \textbf{Station settings card}: fields for the sampling delay and
 	the altitude above sea level. The values are sent with
@@ -149,7 +149,7 @@ Once \texttt{buffer\_size} samples have been averaged and normalized, the Contro
 }
 \end{verbatim}
 
-The structure of the uplink telemetry packet is formally described the following Table:
+The structure of the uplink telemetry packet is formally described in the following Table:
 \begin{table}[H]
 \centering
 \small
@@ -205,7 +205,7 @@ endpoints are:
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{|l|l|p{9cm}|}
+\begin{tabular}{|p{4.3cm}|p{3.0cm}|p{7.9cm}|}
 \hline
 \textbf{Method and Path} & \textbf{Purpose} & \textbf{Response} \\ \hline
 \texttt{GET /api/forecast} & Live dashboard feed & Last 24 readings plus the summary values: \texttt{weather}, \texttt{pressure\_delta\_hpa}, \texttt{temperature\_hint}, \texttt{temperature\_latest}, \texttt{temperature\_avg}. \\ \hline
@@ -403,15 +403,15 @@ Across all reachable placements, the packet loss rate remained $0\%$. However, w
 \subsection{Round-Trip Latency in Scenario 2}
 As shown in Figure~\ref{fig:scen2_rtt}, typical request latency grows monotonically with payload size across the 5th, 50th (median), and 90th percentiles. Moving from Compact ($\sim 90\,\mathrm{B}$) to Large Batch ($\sim 2.4\,\mathrm{KB}$) nearly triples the median RTT from $53.0\,\mathrm{ms}$ to $149.0\,\mathrm{ms}$, while Oversized Batch ($\sim 3.4\,\mathrm{KB}$) pushes the median further to $189.0\,\mathrm{ms}$ ($3.6\times$ higher than Compact). A similar progression appears in the best $5\%$ ($44.0\,\mathrm{ms} \rightarrow 110.5\,\mathrm{ms} \rightarrow 141.9\,\mathrm{ms}$) and worst $10\%$ ($157.3\,\mathrm{ms} \rightarrow 231.6\,\mathrm{ms} \rightarrow 255.6\,\mathrm{ms}$). 
 
-Larger packets mean a higher parsing time for what concern JSON and data fragmentation in the wireless transmission. Then there results are totally expected.
+Larger packets require longer JSON serialization and parsing times as well as packet fragmentation during wireless transmission; therefore, these results are completely expected.
 
 \subsection{Throughput in Scenario 2}
-At an identical $1.0\,\mathrm{s}$ reporting period (Figure~\ref{fig:scen2_throughput}), transmitting $120$ raw samples in Large Batch increases network throughput by $27.7\times$ compared to Compact ($2.240\,\mathrm{KB/s}$ vs.\ $0.081\,\mathrm{KB/s}$), consuming substantially more time to convey raw noisy measurements whose average could already be computed at the edge.
+At an identical $1.0\,\mathrm{s}$ reporting period (Figure~\ref{fig:scen2_throughput}), transmitting $120$ raw samples in Large Batch increases network throughput by $27.7\times$ compared to Compact ($2.240\,\mathrm{KB/s}$ vs.\ $0.081\,\mathrm{KB/s}$), consuming substantially more airtime to convey raw noisy measurements whose average could already be computed at the edge.
 
-Increasing the batch size further to $170$ raw samples in Oversized Batch causes effective server-side throughput to \textit{decrease} from $2.240\,\mathrm{KB/s}$ down to $2.038\,\mathrm{KB/s}$. This happens only because $40\%$ of packets of this size fail to reach the Server. These packets fail locally, their size exceed the available memory on the microcontroller that just launch a memory error
+Increasing the batch size further to $170$ raw samples in Oversized Batch causes effective server-side throughput to \textit{decrease} from $2.240\,\mathrm{KB/s}$ down to $2.038\,\mathrm{KB/s}$. This happens only because $40\%$ of packets of this size fail to reach the Server: they fail locally because their size exceeds the contiguous memory available on the microcontroller, raising a \texttt{MemoryError}.
 
 \subsection{Packet Loss Rate in Scenario 2}
-While both Compact and Large Batch achieved $0.0\%$ packet loss ($100/100$ packets delivered), Oversized Batch suffered a \textbf{$40.0\%$ Packet Loss Rate} 
+While both Compact and Large Batch achieved $0.0\%$ packet loss ($100/100$ packets delivered), Oversized Batch suffered a \textbf{$40.0\%$ Packet Loss Rate} (Figure~\ref{fig:scen2_packet_loss}). 
 
 Inspection of the Controller logs reveals an alternating pattern of failed and successful packets caused by \textbf{MicroPython heap fragmentation}. Repeatedly appending raw \texttt{BMP280} readings allocates temporary calibration integers and I2C byte buffers interspersed with list growth in SRAM; when \texttt{requests.post()} subsequently calls \texttt{ujson.dumps()} to allocate a contiguous $\sim 3.4\,\mathrm{KB}$ JSON string buffer, allocation fails with \texttt{MemoryError} until garbage collection reclaims a sufficiently large contiguous block. Overall, Scenario~2 confirms that edge averaging on the Raspberry Pi Pico W not only keeps latency low and bandwidth minimal, but is essential to prevent memory- and buffer-induced packet loss in long-running IoT deployments.
 \end{document}
