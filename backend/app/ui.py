@@ -9,11 +9,15 @@ bp = Blueprint("ui", __name__)
 
 @bp.get("/")
 def index():
-    readings = repo.recent_readings(20)
+    # Fetch readings from the last three hours
+    readings = repo.recent_readings_since(hours=3)
+    # Calculate forecast
     forecast = usecases.forecast(readings)
+    config = repo.get_config()
     return render_template(
         "index.html",
-        readings=readings,
+        readings=readings[-20:],
         forecast=forecast,
+        settings=config,
         latest_received_at=readings[-1]["received_at"] if readings else None,
     )

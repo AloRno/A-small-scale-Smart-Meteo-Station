@@ -5,7 +5,7 @@
 \usepackage{float}
 
 \title{A Small-Scale Smart Meteo Station}
-\author{Jonas Herbert, Vinayaka Kirani Srinatha, Carlo Ravelli, Angelo Rubino}
+\author{Jonas Herbert, Vinayaka Kirani Srinatha, Carlo Ravelli, Angelo Rubino, Héctor Miranda G.}
 \date{\vspace{-1.5em}}
 
 \begin{document}
@@ -41,11 +41,10 @@ Furthermore, the project implements the following additional functionalities:
 The Controller communicates wirelessly with a Flask backend Server over Wi-Fi using HTTP \texttt{POST} requests containing compact JSON payloads. Each JSON ACK response from the Server piggybacks updated runtime configuration parameters back to the Controller. The firmware is also resilient to server downtime: if a request times out or fails, the Controller catches the network exception, switches the LED back to \textbf{CONNECTED}, closes the socket, and automatically resumes transmission once the Server comes back online.
 
 \item \textbf{Client Application / User Interface:}
-The system is monitored through a simple and small web dashboard served by the
-Flask backend at \texttt{/}. The dashboard is built with server-rendered
-Jinja2 templates styled with Tailwind CSS and built with the \texttt{Preline}
-component library. Both are loaded from a CDN (\texttt{preline@4.2.0}, we use
-only one version), so no build step is needed.
+The system is monitored through a simple and small web dashboard sent by the
+Flask server at \texttt{/}. The dashboard is built from server-built Jinja2
+templates styled with Tailwind CSS. Tailwind is loaded from the internet (a
+CDN), so no extra setup is needed.
 
 The interface keeps two layers separate:
 
@@ -53,18 +52,19 @@ The interface keeps two layers separate:
 	\item \textbf{Server-side rendering (first page load):} the view module
 	(\texttt{ui.py}) contains routing logic only. It asks the storage layer for
 	the data and the domain logic for the calculations. The reusable UI pieces
-	(basic page layout, stat cards, readings table) are defined as Jinja2
-	macros in \texttt{templates/components/}, and the page template builds the
-	page from these macros. Every summary value shown on the page (latest
-	temperature, average of the latest N readings, pressure trend, clothing
-	hint) is calculated once, in \texttt{usecases.forecast()}, and the same
-	function provides the data for the JSON endpoint.
+	(basic page layout, stat cards, readings table) are defined as small
+	reusable Jinja2 template pieces in \texttt{templates/components/}, and the
+	page template builds the page from these pieces. Every summary value shown
+	on the page (latest temperature, average of the latest N readings, weather
+	forecast, clothing hint) is calculated once, in
+	\texttt{usecases.forecast()}, and the same function provides the data for
+	the JSON endpoint.
 	\item \textbf{Client-side live updates:} a small JavaScript module
 	(\texttt{static/app.js}) updates the page by polling
 	\texttt{GET /api/forecast} at an interval the user can set (2, 5, 10 or
-	30\,s, picked with a Preline dropdown component and handled fully on the
-	client). The JavaScript never requests the HTML page. It reads JSON only,
-	so the rendered page and the API cannot show different numbers.
+	30\,s, picked with a dropdown list and handled fully on the client). The
+	JavaScript never requests the HTML page. It reads JSON only, so the built
+	page and the API cannot show different numbers.
 \end{itemize}
 
 The dashboard shows the following information:
@@ -73,10 +73,17 @@ The dashboard shows the following information:
 	\item \textbf{Latest temperature} ($^\circ\mathrm{C}$) of the latest reading;
 	\item \textbf{Average temperature of the latest N readings};
 	\item \textbf{Sea-level pressure} (hPa) of the latest reading;
-	\item \textbf{Weather trend}: a classification (improving, stable or
-	worsening) with the measured $\Delta P$ between the two halves of the
-	time period used for the trend;
+	\item \textbf{Weather trend}: a modified zambretti weather forecast which predicts the weather based on barometric pressure, but does not correct for wind direction. Based on the work of thestfndev (https://github.com/thestfndev/zambretti-py);
 	\item \textbf{Clothing hint} based on temperature limits;
+	\item \textbf{Station settings card}: fields for the sampling delay and
+	the altitude above sea level. The values are sent with
+	\texttt{PUT /api/settings}, and the Controller applies them with the next
+	ACK response;
+	\item \textbf{Device ID}: shown in the header once the first packet
+	arrives;
+	\item \textbf{User location card}: a small map with the user's position,
+	shown after the browser asks for permission. The coordinates stay in the
+	browser and are never sent to the server;
 	\item \textbf{Recent readings table} (sequence number, temperature,
 	pressure, time the data arrived) that shows only the latest 5 rows first;
 	the user can show more rows when they click;
@@ -87,7 +94,8 @@ The dashboard shows the following information:
 
 The first page load is rendered on the server, so the dashboard stays readable
 with JavaScript turned off. The polling layer then updates the cards and the
-table without reloading the page.
+table without reloading the page. New table rows fade in and out, and card
+values briefly change color when they change.
 \end{enumerate}
 
 \section{Architecture}
@@ -218,8 +226,8 @@ An example \texttt{GET /api/forecast} response:
     {"seq": 42, "temperature": 21.35, "pressure": 1014.81,
      "received_at": "2026-11-23T10:15:32.541+00:00", "device_id": "e6614103e74f2a2e"}
   ],
-  "weather": "improving",
-  "pressure_delta_hpa": 0.24,
+  "weather": "Fairly Fine, Improving",
+  "pressure_delta_hpa": 3.39,
   "temperature_hint": "a light jacket is enough",
   "temperature_latest": 21.35,
   "temperature_avg": 21.42
@@ -242,7 +250,9 @@ used. The \texttt{readings} table holds one row per accepted telemetry packet
 (\texttt{seq}, \texttt{temperature}, \texttt{pressure},
 \texttt{received\_at}, and the board ID \texttt{device\_id}). The
 \texttt{config} table is a key/value store for the runtime parameters returned
-in every ACK response. All database access sits in one module
+in every ACK response. A retention limit caps the readings table so it cannot
+grow without bound (the limit can be overridden for tests). All database
+access sits in one module
 (\texttt{repo.py}). The domain logic sees simple Python structures only, so
 validation, forecasting and the UI can be tested separately (the test suite
 runs against a temporary database file).
@@ -261,8 +271,8 @@ The edge sensing and local processing pipeline in \texttt{firmware/} is implemen
 Communication across the three tiers (Controller, Backend Server, and Web Client) is implemented with standard HTTP tools and libraries:
 \begin{itemize}
 	\item \textbf{Controller Wi-Fi \& HTTP Client (\texttt{firmware/main.py}):} Wi-Fi connectivity is managed via MicroPython's \texttt{network.WLAN} module in station mode (\texttt{STA\_IF}, setting \texttt{pm=0xa11140} to disable power saving), while \texttt{machine.unique\_id()} formatted with \texttt{ubinascii.hexlify()} derives the board's hardware \texttt{device\_id}. Telemetry packets are sent using MicroPython's \texttt{requests} (\texttt{urequests}) library with a $5\,\mathrm{s}$ socket timeout inside a \texttt{try / except OSError / finally} block, always calling \texttt{response.close()} to release sockets and prevent memory leaks.
-	\item \textbf{Flask REST API \& Blueprints (\texttt{backend/app/}):} The server is written in \textbf{Python~3.12} using \textbf{Flask}, organized around an application factory (\texttt{create\_app()}) and three modular Flask \texttt{Blueprint} modules that keep responsibilities separate: \texttt{device.py} (Controller ingestion and piggybacked JSON ACK generation), \texttt{api.py} (JSON REST endpoints for forecast, history, health, and settings), and \texttt{ui.py} (server-side HTML entry point).
-	\item \textbf{Browser Client \& Frontend Stack (\texttt{static/app.js}, \texttt{templates/}):} Rather than keeping persistent connections open, a vanilla JavaScript module uses the browser's asynchronous \texttt{fetch()} API with \texttt{setInterval()} to poll \texttt{GET /api/forecast} and submit settings updates via \texttt{PUT /api/settings}. Pages are built from reusable \textbf{Jinja2} macros styled with \textbf{Tailwind CSS} and \textbf{Preline UI} loaded via CDN, avoiding any frontend build toolchain.
+	\item \textbf{Flask REST API \& Blueprints (\texttt{backend/app/}):} The server is written in \textbf{Python~3.12} using \textbf{Flask}, organized around an application factory (\texttt{create\_app()}) and three modular Flask \texttt{Blueprint} modules that keep responsibilities separate: \texttt{device.py} (Controller ingestion and piggybacked JSON ACK generation), \texttt{api.py} (JSON REST endpoints for forecast, history, health, and settings), and \texttt{ui.py} (server-side HTML entry point). Three layers keep the code testable: routes in \texttt{device.py}, \texttt{api.py} and \texttt{ui.py}, domain logic (validation, Zambretti forecast, clothing hints) in \texttt{usecases.py}, and persistence in \texttt{repo.py}.
+	\item \textbf{Browser Client \& Frontend Stack (\texttt{static/app.js}, \texttt{templates/}):} Rather than keeping persistent connections open, a vanilla JavaScript module uses the browser's asynchronous \texttt{fetch()} API with \texttt{setInterval()} to poll \texttt{GET /api/forecast} and submit settings updates via \texttt{PUT /api/settings}. Pages are built from small reusable \textbf{Jinja2} template pieces styled with \textbf{Tailwind CSS} loaded from a CDN, with no extra frontend setup.
 	\item \textbf{WSGI Server \& Containerization (\texttt{Dockerfile}, \texttt{docker-compose.yml}):} Rather than using Flask's single-threaded development server, the backend runs in a \textbf{Docker} container (based on \texttt{python:3.12-slim}) behind \textbf{Gunicorn} with $8$ concurrent threads (\texttt{--threads 8}). Dependencies are locked and installed via \textbf{\texttt{uv}}, while \textbf{Docker Compose} maps container port \texttt{5000} to host port \texttt{5001}.
 \end{itemize}
 
@@ -272,7 +282,7 @@ Provide here a detailed description of the implementation of the system function
 \section{Evaluation}
 As stated in the Project Design Document, the system performance is evaluated using three main criteria:
 \begin{itemize}
-	\item \textbf{Packet Loss Rate (\%):} Computed on the Server by detecting gaps between consecutive sequence numbers (\texttt{seq}) of received packets.
+	\item \textbf{Packet Loss Rate (\%):} Computed on the Server by detecting gaps between consecutive sequence numbers (\texttt{seq}) of received packets. The counter wraps at 256 (a gap from 255 to 0 is not a loss), and the retention limit on the readings table bounds the window in which gaps can be measured.
 	\item \textbf{Round-Trip Latency ($\mathrm{ms}$):} Measured directly on the Controller around each HTTP \texttt{POST} request  from transmission start until the Server's HTTP \texttt{200 OK} acknowledgement is received.
 	\item \textbf{Throughput ($\mathrm{KB/s}$):} Computed on the Server from the size in bytes of incoming HTTP request payloads over the observation window.
 \end{itemize}

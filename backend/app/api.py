@@ -21,8 +21,10 @@ def history():
 
 @bp.get("/api/forecast")
 def forecast():
-    readings = repo.recent_readings(24)
-    return jsonify(readings=readings, **usecases.forecast(readings))
+    # Fetch all readings from the last three hours
+    readings = repo.recent_readings_since(hours=3)
+    # Only send the last 24 readings to the frontend
+    return jsonify(readings=readings[-24:], **usecases.forecast(readings))
 
 
 @bp.get("/api/settings")

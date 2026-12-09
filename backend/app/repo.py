@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 DB_PATH = os.environ.get("METEO_DB_PATH", "/data/meteo.db")
 
@@ -110,3 +110,20 @@ def update_config(values):
 
 def time_now():
     return datetime.now(timezone.utc).isoformat()
+
+def recent_readings_since(hours=3):
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+
+    db = get_db()
+    rows = db.execute(
+        """
+        SELECT seq, temperature, pressure, received_at, device_id
+        FROM readings
+        WHERE received_at >= ?
+        ORDER BY id DESC
+        """,
+        (cutoff,),
+    ).fetchall()
+    db.close()
+
+    return [dict(row) for row in rows]
