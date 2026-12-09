@@ -99,7 +99,7 @@ values briefly change color when they change.
 \end{enumerate}
 
 \section{Architecture}
-The overall architecture is a three-tier pipeline in which the sensor node gathers raw temperature and pressure measurements, filters out noise and normalizes pressure at the edge, and transmits the processed packets over HTTP to a Flask backend server. The server persists the readings, generates short-term weather forecasts and clothing suggestions, and exposes this information to the end user via a client application/dashboard. The user interface can also be used to remotely configure Controller parameters, such as the sampling interval, buffer size, and altitude above sea level, which are delivered to the board on subsequent HTTP ACK responses.
+The overall architecture is a three-tier pipeline in which the sensor node gathers raw temperature and pressure measurements, filters out noise and normalizes pressure at the edge, and transmits the processed packets over HTTP to a Flask backend server. The server persists the readings, generates short-term weather forecasts and clothing suggestions, and exposes this information to the end user via a client application/dashboard. The user interface can also be used to remotely configure station parameters such as the sampling interval and altitude above sea level (while low-level parameters like buffer size and LED state remain configurable via the REST API), which are delivered to the board on subsequent HTTP ACK responses.
 
 \subsection{Sensor Layer}
 The Sensor Layer consists of a \textbf{BMP280} digital environmental sensor connected to the \textbf{Raspberry Pi Pico W} microcontroller over the \texttt{I2C0} bus (\texttt{SDA} on \texttt{GP0}, \texttt{SCL} on \texttt{GP1}). Rather than streaming raw, noisy measurements over the network, the Controller executes a local data acquisition and processing pipeline (shown in Figure~\ref{fig:sensor_layer}):
@@ -236,7 +236,7 @@ An example \texttt{GET /api/forecast} response:
 
 The dashboard is a client that only requests data. It reads the API with
 regular HTTP GET requests and sends configuration through
-\texttt{PUT /api/settings}. There is no connection that stays open, which
+\texttt{PUT /api/settings}. While the \texttt{PUT /api/settings} endpoint accepts all four configuration fields (allowing direct HTTP clients such as \texttt{curl} to also adjust \texttt{buffer\_size} or override \texttt{led\_state}, e.g., turning the LED \texttt{OFF}), the web dashboard form exposes only \texttt{sample\_interval} and \texttt{height\_asl} to end users so that the board's automatic connectivity LED states are not accidentally overridden. There is no connection that stays open, which
 keeps the client simple.
 
 % TODO: render Documentation/Diagrams/server_to_app.puml (proposed source in
@@ -290,7 +290,7 @@ The application stores sensor readings in an SQLite database persisted via a Doc
 	To avoid disk saturation on the host machine, after every insertion the server checks whether more than $100{,}000$ rows are stored; if so, the oldest entries are deleted. This cap reflects the storage limits of our test infrastructure (a laptop), whereas a larger production deployment could retain longer histories for richer statistical analyses.
 
 	The module exposes two read functions: one fetches the most recent $N$ entries, while the other fetches all entries received within the last three hours to feed short-term weather forecasting.
-	\item \textbf{\texttt{config}:} Stores the four runtime parameters of the station (\texttt{sample\_interval}, \texttt{buffer\_size}, \texttt{height\_asl}, and \texttt{led\_state}). When a parameter is updated from the dashboard, the server updates this table; as soon as the next packet arrives from the Pico~W, the server reads the table and piggybacks the new values inside the HTTP ACK.
+	\item \textbf{\texttt{config}:} Stores the four runtime parameters of the station (\texttt{sample\_interval}, \texttt{buffer\_size}, \texttt{height\_asl}, and \texttt{led\_state}). When a parameter is updated (via the dashboard or a direct \texttt{PUT /api/settings} request), the server updates this table; as soon as the next packet arrives from the Pico~W, the server reads the table and piggybacks the new values inside the HTTP ACK.
 \end{itemize}
 
 The business logic is contained in \texttt{usecases.py}. This module receives plain Python lists and dictionaries and returns computation results, keeping it completely separate from \texttt{repo.py}. This \textbf{separation of concerns} also allowed us to run automated unit and integration tests via \texttt{pytest} (against a temporary SQLite file) without running a live production server. The module performs three main operations:
