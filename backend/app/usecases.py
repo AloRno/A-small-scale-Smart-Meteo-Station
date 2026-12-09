@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 import math
 from statistics import mean
-from . import repo
 
 TEMP_MIN = -60
 TEMP_MAX = 80
@@ -121,7 +120,7 @@ def forecast(readings):
     window = readings[-24:]
 
     # Calculate pressure trend based on last 3 hours
-    trend, pressure_change = _calculate_zambretti_trend(repo.recent_readings_since(hours=3))
+    trend, pressure_change = _calculate_zambretti_trend(readings)
 
     # calculate zambretti index (without wind direction) if pressure trend is known and set weather accordingly
     if trend == Trend.UNKNOWN:
