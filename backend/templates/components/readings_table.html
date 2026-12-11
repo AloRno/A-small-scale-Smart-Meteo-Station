@@ -4,14 +4,12 @@
 <div class="bg-white rounded-2xl shadow-sm">
   <div class="flex items-center justify-between px-5 pt-4">
     <p class="text-sm font-medium text-slate-500">Recent readings
-      <span class="text-slate-400">({{ rows|length }})</span>
+      <span id="readings-count" class="text-slate-400">({{ rows|length }})</span>
     </p>
-    {% if rows|length > visible %}
     <button type="button" id="toggle-rows"
-            class="py-1.5 px-3 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
+            class="py-1.5 px-3 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50{{ ' hidden' if rows|length <= visible else '' }}">
       Show all
     </button>
-    {% endif %}
   </div>
   <table class="w-full text-sm">
     <thead class="bg-slate-50 text-slate-500 text-left">
@@ -24,7 +22,7 @@
     </thead>
     <tbody id="readings-rows" class="divide-y divide-slate-100">
       {% for r in rows[-visible:] %}
-      <tr>
+      <tr data-seq="{{ r['seq'] }}">
         <td class="px-5 py-2.5 text-slate-500">{{ r["seq"] }}</td>
         <td class="px-5 py-2.5 text-slate-900">{{ "%.1f"|format(r["temperature"]) }} °C</td>
         <td class="px-5 py-2.5 text-slate-900">{{ "%.2f"|format(r["pressure"]) }} hPa</td>
@@ -32,7 +30,7 @@
       </tr>
       {% endfor %}
       {% if not rows %}
-      <tr><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>
+      <tr id="empty-row"><td colspan="4" class="px-5 py-2.5 text-slate-400">no readings yet</td></tr>
       {% endif %}
     </tbody>
   </table>

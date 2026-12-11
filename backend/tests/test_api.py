@@ -234,3 +234,35 @@ def test_forecast_unknown_without_enough_history(client, monkeypatch):
     assert res.status_code == 200
     assert res.json["weather"] == "Unable to predict weather"
     assert res.json["pressure_delta_hpa"] is None
+
+
+def test_forecast_returns_newest_readings_in_order(client, monkeypatch):
+    monkeypatch.setattr(repo, "DB_PATH", tempfile.mktemp(suffix=".db"))
+    repo.init_db()
+    for i in range(30):
+        client.post(
+            "/api/readings",
+            json={"seq": i, "temperature": 10.0 + i, "pressure": 1010.0},
+        )
+    res = client.get("/api/forecast")
+    assert res.status_code == 200
+    body = res.json
+    seqs = [r["seq"] for r in body["readings"]]
+    assert seqs == list(range(6, 30))
+    assert body["temperature_latest"] == 39.0
+
+
+def test_bad_reading_400_still_carries_config(client):
+    """A rejected reading must still return current config so the board can recover."""
+    client.put("/api/settings", json={"height_asl": 15, "led_state": "WORKING"})
+    res = client.post(
+        "/api/readings",
+        json={"seq": 10, "temperature": 21.0, "pressure": 1124.0},
+    )
+    assert res.status_code == 400
+    assert any("pressure" in e for e in res.json["errors"])
+    assert res.json["height_asl"] == 15.0
+    for key in ("sample_interval", "buffer_size", "height_asl", "led"):
+        assert key in res.json
+
+

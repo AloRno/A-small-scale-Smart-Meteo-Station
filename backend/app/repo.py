@@ -120,7 +120,7 @@ def recent_readings_since(hours=3):
         SELECT seq, temperature, pressure, received_at, device_id
         FROM readings
         WHERE received_at >= ?
-        ORDER BY id DESC
+        ORDER BY id ASC
         """,
         (cutoff,),
     ).fetchall()

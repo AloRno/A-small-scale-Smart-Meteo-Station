@@ -140,10 +140,10 @@ while True:
             response = None # Otherwise response will not be defined in case the Controller try to reach the server before the server is active
             try:
                 response = requests.post(endpoint_data, json=json_data, timeout = 5)
-                if response.status_code == 200:
-                        applyConfiguration(response.json())
-            except OSError as e:
-                led.set("CONNECTED")  
+                if response.status_code in (200, 400):
+                    applyConfiguration(response.json())
+            except (OSError, ValueError) as e:
+                led.set("CONNECTED")
             finally:
                 if response is not None:
                     response.close()

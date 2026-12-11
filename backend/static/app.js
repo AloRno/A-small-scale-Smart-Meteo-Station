@@ -68,8 +68,14 @@ function renderReadings(allRows) {
     }
   }
 
+  const countEl = document.getElementById("readings-count");
+  if (countEl) {
+    countEl.textContent = `(${allRows.length})`;
+  }
+
   const btn = document.getElementById("toggle-rows");
-  if (btn && allRows.length > COLLAPSED_ROWS) {
+  if (btn) {
+    btn.classList.toggle("hidden", allRows.length <= COLLAPSED_ROWS);
     btn.textContent = expanded ? "Show last 5" : "Show all";
   }
 }
