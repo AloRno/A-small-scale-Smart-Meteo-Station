@@ -19,15 +19,15 @@ The project implements the following mandatory functionalities:
 
 \begin{enumerate}
 \item \textbf{Sensor Data Collection:}
-The Controller periodically reads multiple samples of temperature ($^\circ\mathrm{C}$) and barometric pressure ($\mathrm{Pa}$) from a BMP280 sensor over I2C and stores them in a local buffer of configurable size.
+The Controller periodically reads multiple samples of temperature ($^\circ\mathrm{C}$) and barometric pressure ($\mathrm{Pa}$) from a BMP280 sensor over I2C and stores them in a local buffer.
 
 \item \textbf{Data Processing:}
-Once the buffer is full, the Controller filters out high-frequency sensor noise by computing the arithmetic average of the gathered samples, converts the pressure from $\mathrm{Pa}$ to $\mathrm{hPa}$, and normalizes the pressure to sea level using the station's configured altitude. On the backend, the Server validates incoming packets and analyzes recent pressure trends ($\Delta P$) to classify weather evolution and generate clothing hints.
+Once the buffer is full, the Controller filters out sensor noise by computing the arithmetic average of the gathered samples, converts the pressure from $\mathrm{Pa}$ to $\mathrm{hPa}$, and normalizes the pressure to sea level using the station's configured altitude. On the backend, the Server validates incoming packets and analyzes recent pressure trends ($\Delta P$) to classify weather evolution and generate clothing hints.
 
 \item \textbf{Output Control:}
 The onboard LED displays distinct blinking patterns according to the operational and connectivity state detected by the Controller. Its state can also be updated dynamically via the Server's HTTP acknowledgement (ACK) payload. The states indicated by the LED are:
 \begin{itemize}
-	\item \textbf{OFF}: The LED is turned off (the device is unpowered or execution has been stopped).
+	\item \textbf{OFF}: The LED is turned off.
 	\item \textbf{WIFI}: The LED blinks rapidly (every $150\,\mathrm{ms}$). This indicates that the Controller is powered on and actively attempting to connect to the Wi-Fi network.
 	\item \textbf{CONNECTED}: The LED remains solid ON without blinking. This indicates that the Controller is connected to the Wi-Fi network, but the Server is currently unreachable or not responding.
 	\item \textbf{WORKING}: The LED blinks once every second ($1000\,\mathrm{ms}$ period). This indicates normal end-to-end operation, where the Controller is successfully transmitting readings and receiving valid HTTP \texttt{200 OK} ACK responses from the Server.
@@ -38,11 +38,10 @@ The onboard LED displays distinct blinking patterns according to the operational
 Furthermore, the project implements the following additional functionalities:
 \begin{enumerate}
 \item \textbf{Wireless Connectivity:}
-The Controller communicates wirelessly with a Flask backend Server over Wi-Fi using HTTP \texttt{POST} requests containing compact JSON payloads. Each JSON ACK response from the Server piggybacks updated runtime configuration parameters back to the Controller. The firmware is also resilient to server downtime: if a request times out or fails, the Controller catches the network exception, switches the LED back to \textbf{CONNECTED}, closes the socket, and automatically resumes transmission once the Server comes back online.
+The Controller communicates wirelessly with a Flask backend Server over Wi-Fi using HTTP \texttt{POST} requests containing compact JSON payloads. Each JSON ACK response from the Server piggybacks updated runtime configuration parameters back to the Controller. The controller is also resilient to server downtime: if a request times out or fails, the Controller catches the network exception, switches the LED back to \textbf{CONNECTED}, closes the socket, and automatically resumes transmission once the Server comes back online.
 
 \item \textbf{Client Application / User Interface:}
-The system is monitored through a simple and small web dashboard sent by the
-Flask server at \texttt{/}. The dashboard is built from server-built Jinja2
+The system is monitored through a simple and small web dashboard. The dashboard is built from server-built Jinja2
 templates styled with Tailwind CSS. Tailwind is loaded from the internet (a
 CDN), so no extra setup is needed.
 
@@ -113,13 +112,13 @@ The Sensor Layer consists of a \textbf{BMP280} digital environmental sensor conn
 \begin{figure}[H]
     \centering
     \includegraphics[height=0.48\textheight, keepaspectratio]{../Diagrams/sensor_layer.png}
-    \caption{Sensor Layer data acquisition and edge processing workflow.}
+    \caption{Sensor Layer data acquisition and edge processing workflow. Exceptions are not represented.}
     \label{fig:sensor_layer}
 \end{figure}
 
 \subsection{Networking Layer}
 \subsubsection{Controller to Server Communication}
-Communication between the Controller and the Flask Server occurs over a 2.4\,GHz Wi-Fi connection using the HTTP protocol (\texttt{POST /api/readings}). During initialization, the Controller disables Wi-Fi power-saving mode on the onboard wireless chip to avoid packet drops, signals the connection attempt through the \textbf{WIFI} LED state, and transitions to \textbf{CONNECTED} once associated with the access point.
+Communication between the Controller and the Flask Server occurs over a 2.4\,GHz Wi-Fi connection using the HTTP protocol (\texttt{POST /api/readings}). The controller signals the connection attempt through the \textbf{WIFI} LED state, and transitions to \textbf{CONNECTED} once associated with the access point.
 
 Instead of running an HTTP server on the resource-constrained microcontroller, the system uses a \textbf{piggybacked acknowledgement (ACK)} mechanism: every telemetry \texttt{POST} request returns a JSON response carrying updated runtime configuration parameters and the target LED state.
 
@@ -239,10 +238,6 @@ regular HTTP GET requests and sends configuration through
 \texttt{PUT /api/settings}. While the \texttt{PUT /api/settings} endpoint accepts all four configuration fields (allowing direct HTTP clients such as \texttt{curl} to also adjust \texttt{buffer\_size} or override \texttt{led\_state}, e.g., turning the LED \texttt{OFF}), the web dashboard form exposes only \texttt{sample\_interval} and \texttt{height\_asl} to end users so that the board's automatic connectivity LED states are not accidentally overridden. There is no connection that stays open, which
 keeps the client simple.
 
-% TODO: render Documentation/Diagrams/server_to_app.puml (proposed source in
-% planning/frontend-report-analysis.md, section 5d) and include the figure here,
-% showing the page load, the live poll loop and the settings update flow.
-
 \subsection{Data Management Layer}
 The backend stores data in an SQLite database kept on a Docker-managed volume,
 so readings stay in the database after container restarts. Two tables are
@@ -263,16 +258,16 @@ The edge sensing and local processing pipeline in \texttt{firmware/} is implemen
 \begin{itemize}
 	\item \textbf{Hardware Platform \& I2C Interface:} The edge node is built on a \textbf{Raspberry Pi Pico W} wired to the \textbf{BMP280} digital sensor over the hardware \texttt{I2C0} peripheral (\texttt{SDA} on \texttt{GP0}, \texttt{SCL} on \texttt{GP1}, powered at $3.3\,\mathrm{V}$) using MicroPython's built-in \texttt{machine.I2C} and \texttt{machine.Pin} modules.
 	\item \textbf{Development \& Deployment Toolchain:} Firmware development and interactive debugging were carried out in \textbf{VS Code} via the \textbf{MicroPico (\texttt{pico-w-go})} extension, paired with \textbf{\texttt{mpremote}} automation targets in the root \texttt{Makefile} (\texttt{make flash}, \texttt{make deploy}, \texttt{make run}) to flash MicroPython and synchronize firmware scripts along with the configuration file. 
-	\item \textbf{Zero-Dependency Configuration \& Edge Processing (\texttt{settings.py}, \texttt{main.py}):} \texttt{settings.py} implements a lightweight custom parser (\texttt{\_load()}) with safe fallback defaults so that both the Pico W and the Docker backend share the exact same root \texttt{.env} file. In \texttt{main.py}, noise reduction uses \texttt{computeAverages()} followed by \texttt{buffer.clear()} to keep the memory usage as limited as possible.
+	\item \textbf{Zero-Dependency Configuration \& Edge Processing (\texttt{settings.py}, \texttt{main.py}):} The \texttt{settings.py} module implements a lightweight custom parser (\texttt{\_load()}) for the \texttt{.env} file. In \texttt{main.py}, noise reduction uses \texttt{computeAverages()} followed by \texttt{buffer.clear()} to keep the memory usage as limited as possible.
 	\item \textbf{LED State Machine (\texttt{statusLed.py}):} \texttt{StatusLed} implements a four-state machine (\textbf{OFF}, \textbf{WIFI}, \textbf{CONNECTED}, \textbf{WORKING}). To handle the blinking states without pausing the main program with \texttt{time.sleep()}, it uses MicroPython's built-in \texttt{machine.Timer}, allowing the LED to blink automatically in the background while the Pico W continues reading the sensor and sending packets.
 \end{itemize}
 
 \subsection{Methods \& Tools - Networking Layer}
 Communication across the three tiers (Controller, Backend Server, and Web Client) is implemented with standard HTTP tools and libraries:
 \begin{itemize}
-	\item \textbf{Controller Wi-Fi \& HTTP Client (\texttt{firmware/main.py}):} Wi-Fi connectivity is managed via MicroPython's \texttt{network.WLAN} module in station mode (\texttt{STA\_IF}, setting \texttt{pm=0xa11140} to disable power saving), while \texttt{machine.unique\_id()} formatted with \texttt{ubinascii.hexlify()} derives the board's hardware \texttt{device\_id}. Telemetry packets are sent using MicroPython's \texttt{requests} (\texttt{urequests}) library with a $5\,\mathrm{s}$ socket timeout inside a \texttt{try / except OSError / finally} block, always calling \texttt{response.close()} to release sockets and prevent memory leaks.
+	\item \textbf{Controller Wi-Fi \& HTTP Client (\texttt{firmware/main.py}):} Wi-Fi connectivity is managed via MicroPython's \texttt{network.WLAN} module in station mode (\texttt{STA\_IF}), while \texttt{machine.unique\_id()} formatted with \texttt{ubinascii.hexlify()} derives the board's hardware \texttt{device\_id}. Telemetry packets are sent using MicroPython's \texttt{requests} (\texttt{urequests}) library with a $5\,\mathrm{s}$ socket timeout inside a \texttt{try / except OSError / finally} block, always calling \texttt{response.close()} to release sockets and prevent memory leaks.
 	\item \textbf{Flask REST API \& Blueprints (\texttt{backend/app/}):} The server is written in \textbf{Python~3.12} using \textbf{Flask}, organized around an application factory (\texttt{create\_app()}) and three modular Flask \texttt{Blueprint} modules that keep responsibilities separate: \texttt{device.py} (Controller ingestion and piggybacked JSON ACK generation), \texttt{api.py} (JSON REST endpoints for forecast, history, health, and settings), and \texttt{ui.py} (server-side HTML entry point). Three layers keep the code testable: routes in \texttt{device.py}, \texttt{api.py} and \texttt{ui.py}, domain logic (validation, Zambretti forecast, clothing hints) in \texttt{usecases.py}, and persistence in \texttt{repo.py}.
-	\item \textbf{Browser Client \& Frontend Stack (\texttt{static/app.js}, \texttt{templates/}):} Rather than keeping persistent connections open, a vanilla JavaScript module uses the browser's asynchronous \texttt{fetch()} API with \texttt{setInterval()} to poll \texttt{GET /api/forecast} and submit settings updates via \texttt{PUT /api/settings}. Pages are built from small reusable \textbf{Jinja2} template pieces styled with \textbf{Tailwind CSS} loaded from a CDN, with no extra frontend setup.
+	\item \textbf{Browser Client \& Frontend Stack (\texttt{static/app.js}, \texttt{templates/}):} Rather than keeping persistent connections open, a vanilla JavaScript module uses the browser's asynchronous \texttt{fetch()} API with \texttt{setInterval()} to poll \texttt{GET /api/forecast} and submit settings updates via \texttt{PUT /api/settings}. Pages are built from small reusable \textbf{Jinja2} template pieces styled with \textbf{Tailwind CSS} loaded from a CDN, with no extra frontend setup. The interactive user-location map card is rendered client-side using \textbf{Leaflet.js} (\texttt{leaflet@1.9.4} via CDN) with \textbf{OpenStreetMap} tiles and the browser's \texttt{navigator.geolocation} API.
 	\item \textbf{WSGI Server \& Containerization (\texttt{Dockerfile}, \texttt{docker-compose.yml}):} Rather than using Flask's single-threaded development server, the backend runs in a \textbf{Docker} container (based on \texttt{python:3.12-slim}) behind \textbf{Gunicorn} with $8$ concurrent threads (\texttt{--threads 8}). Dependencies are locked and installed via \textbf{\texttt{uv}}, while \textbf{Docker Compose} maps container port \texttt{5000} to host port \texttt{5001}.
 \end{itemize}
 
@@ -354,7 +349,7 @@ To isolate the impact of payload size from transmission frequency, tests in Scen
 \end{figure}
 
 \noindent
-\textbf{Packet Loss Rate:} Across the entire $300\,\mathrm{s}$ observation window, the Server recorded a \textbf{$0.0\%$ Packet Loss Rate} in both configurations ($0$ sequence-number gaps over $58$ received packets in Low Frequency and $0$ gaps over $3864$ received packets in High Frequency).
+\textbf{Packet Loss Rate:} Across the entire $300\,\mathrm{s}$ observation window, the Server recorded a \textbf{$0.0\%$ Packet Loss Rate} in both configurations ($0$ sequence-number gaps over $58$ received packets in Low Frequency and $0$ gaps over $3863$ received packets in High Frequency).
 
 \subsection{Scenario 2 - Compact vs.\ Large Transmission}
 \begin{figure}[H]
@@ -414,4 +409,10 @@ Increasing the batch size further to $170$ raw samples in Oversized Batch causes
 While both Compact and Large Batch achieved $0.0\%$ packet loss ($100/100$ packets delivered), Oversized Batch suffered a \textbf{$40.0\%$ Packet Loss Rate} (Figure~\ref{fig:scen2_packet_loss}). 
 
 Inspection of the Controller logs reveals an alternating pattern of failed and successful packets caused by \textbf{MicroPython heap fragmentation}. Repeatedly appending raw \texttt{BMP280} readings allocates temporary calibration integers and I2C byte buffers interspersed with list growth in SRAM; when \texttt{requests.post()} subsequently calls \texttt{ujson.dumps()} to allocate a contiguous $\sim 3.4\,\mathrm{KB}$ JSON string buffer, allocation fails with \texttt{MemoryError} until garbage collection reclaims a sufficiently large contiguous block. Overall, Scenario~2 confirms that edge averaging on the Raspberry Pi Pico W not only keeps latency low and bandwidth minimal, but is essential to prevent memory- and buffer-induced packet loss in long-running IoT deployments.
+
+\vspace{1.5em}
+\noindent\rule{\textwidth}{0.4pt}
+\small
+\noindent\textbf{AI Usage Disclosure:} Generative AI tools were used during this project as an assistant for troubleshooting hardware and firmware issues (identify bugs in the code and problems in hardware configuration), generating plotting scripts for the performance evaluation data, and proofreading/refining the English grammar and \LaTeX{} formatting of this report. All system architecture decisions, core firmware and backend implementations, experimental measurements, and final content verifications were carried out by the group members.
+\normalsize
 \end{document}
